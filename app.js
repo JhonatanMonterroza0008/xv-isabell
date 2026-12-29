@@ -28,6 +28,7 @@ const palabras = D.carta.split(' ').map(w => { const s = document.createElement(
 const N = 16, cv = $('#lienzo'), cx = cv.getContext('2d'), cuadros = new Array(N).fill(null);
 const RADIO = 310 / 800, CORAZON = .455;     // radio de la flor abierta y altura de su centro dentro de la imagen
 let grande = null, flor = 0, W, H, VH = 0, hueco = null, topes = [], alto = 1;
+const NL = 24, lazos = new Array(NL).fill(null), lz = $('#lazo'), lx = lz.getContext('2d'); let lazoP = 0, lazoVisto = null;   // el lazo que se desata
 const cargar = u => new Promise(ok => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = () => ok(null); i.src = u; });
 (async () => {
   const uno = async i => { cuadros[i] = await cargar(`img/rosa_${String(Math.round(i * 31 / 15)).padStart(2, '0')}.webp`); };
@@ -36,7 +37,13 @@ const cargar = u => new Promise(ok => { const i = new Image(); i.onload = () => 
   const orden = [15, 4, 8, 11, 2, 6, 13]; for (let i = 1; i < N; i++) if (!orden.includes(i)) orden.push(i);
   const fila = async () => { while (orden.length) await uno(orden.shift()); };
   await Promise.all([fila(), fila(), fila(), fila()]);
+  if (!quieto) await Promise.all([0, NL - 1].map(async i => { lazos[i] = await cargar(`img/lazo_${String(i).padStart(2, '0')}.webp`); lazoVisto = null; }));
   grande = await cargar('img/rosa_grande.webp');
+  if (quieto) return;
+  // el lazo del pase de honor: primero uno de cada cuatro cuadros, luego los demás
+  const cola = [...Array(NL).keys()].filter(i => !lazos[i]).sort((a, b) => (a % 4 > 0) - (b % 4 > 0) || a - b);
+  const tira = async () => { while (cola.length) { const i = cola.shift(); lazos[i] = await cargar(`img/lazo_${String(i).padStart(2, '0')}.webp`); lazoVisto = null; } };
+  await Promise.all([tira(), tira(), tira()]);
 })();
 const cercano = i => { for (let d = 0; d < N; d++) { if (cuadros[i - d]) return cuadros[i - d]; if (cuadros[i + d]) return cuadros[i + d]; } return null; };
 function rosa(x, y, R, giro, b, a) {
@@ -89,6 +96,13 @@ function escena(y) {
 }
 let total = -1; const fondos = $$('.fondo'), hilo = $('#tallo i'), capullo = $('#tallo b');
 const M2 = () => Math.hypot(W, H) * 1.8;
+function desatar(y, k) {
+  const o = topes.find(t => t.id === 'honor'); if (!o || y < o.y - VH || y > o.y + o.h) return;
+  const p = lim((y - o.y + VH * .5) / (o.h - VH * .5)); lazoP = mez(lazoP, lim((p - .2) / .42), k);
+  const q = Math.round(lazoP * (NL - 1)); let im = null;
+  for (let d = 0; d < NL && !im; d++) im = lazos[q - d] || lazos[q + d];
+  if (im && im !== lazoVisto) { lazoVisto = im; lx.clearRect(0, 0, lz.width, lz.height); lx.drawImage(im, 0, 0, lz.width, lz.height); }
+}
 let antes = 0;
 function cuadro(ahora) {
   const dt = Math.min(50, ahora - antes) / 16.7; antes = ahora;
@@ -102,7 +116,7 @@ function cuadro(ahora) {
     const pc = lim(avance('carta', y) * 1.25); palabras.forEach((s, i) => s.classList.toggle('ya', i < pc * palabras.length));
     document.body.classList.toggle('noche', avance('corazon', y) > .37);
     marcar(y);
-    const t = lim(y / alto); if (t !== total) { total = t; fondos.forEach(f => { f.style.transform = `translate3d(0,${(-t * VH * .05).toFixed(1)}px,0)`; });
+    const t = lim(y / alto); if (t !== total) { total = t; fondos.forEach(f => { f.style.transform = `translate3d(0,${Math.round(-t * VH * .05)}px,0)`; });
       hilo.style.transform = `scaleY(${t.toFixed(4)})`; capullo.style.transform = `translateY(${(t * VH * .56).toFixed(1)}px) rotate(45deg)`; }
   }
   const m = escena(y); if (!est) est = { ...m };
@@ -111,6 +125,7 @@ function cuadro(ahora) {
   for (const q of ['x', 'y', 'a']) est[q] = mez(est[q], m[q], k);
   est.R = Math.exp(mez(Math.log(est.R), Math.log(m.R), k));
   flor = mez(flor, m.ap, quieto ? 1 : 1 - Math.pow(.94, dt));
+  if (fase === 'dentro' && !quieto) desatar(y, 1 - Math.pow(.8, dt));
   cx.clearRect(0, 0, W, H);
   const giro = quieto ? 0 : Math.sin(ahora * .00035) * .035 + Math.min(y, 6000) * .00005;
   if (est.a > .01 && est.y * H - est.R * 1.3 < H) rosa(est.x * W, est.y * H, est.R, giro, flor, est.a);
@@ -128,8 +143,19 @@ function cuadro(ahora) {
 
 /* ---------- Barra de botones: lleva a cada parte, en el punto donde ya se ve completa ---------- */
 const irA = $$('#barra button');
-irA.forEach(b => b.addEventListener('click', () => { const t = topes.find(o => o.id === b.dataset.ir);
-  scrollTo({ top: Math.round(t.y + (t.h - VH) * b.dataset.p), behavior: quieto ? 'auto' : 'smooth' }); }));
+let viaje = 0;
+const parar = () => { viaje++; };
+for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, parar, { passive: true });
+// recorre la página sola; si la persona toca o desliza, se detiene
+const viajar = (a, ms) => new Promise(ok => { const id = ++viaje, de = scrollY, t0 = performance.now();
+  (function paso(t) { if (id !== viaje) return ok(false); const k = lim((t - t0) / ms); scrollTo(0, de + (a - de) * suave(k)); k < 1 ? requestAnimationFrame(paso) : ok(true); })(t0); });
+irA.forEach(b => b.addEventListener('click', async () => {
+  const t = topes.find(o => o.id === b.dataset.ir), fin = Math.round(t.y + (t.h - VH) * b.dataset.p), h = t.s.querySelector('h1, .dentro h2, h2');
+  if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  if (quieto) return scrollTo(0, fin);
+  // al pase se llega con el lazo puesto, y se desata solo
+  if (t.id === 'honor') { if (await viajar(t.y, 900)) await viajar(fin, 4200); } else viajar(fin, 1100);
+}));
 let parte = '';
 function marcar(y) {
   const o = topes.filter(t => y >= t.y - VH * .5).pop(), id = o ? o.id : ''; if (id === parte) return; parte = id;
@@ -161,7 +187,7 @@ $('#puerta').addEventListener('submit', async e => {
   b.disabled = false; b.textContent = 'Entrar';
   if (!invitado) { msg.textContent ||= 'Ese número no está en la lista. Revísalo o pregúntale a quien te invitó.'; return; }
   pon('invitado', invitado.n); pon('invitadoCorto', invitado.n.split(' ')[0]);
-  pon('cupos', invitado.c ? (invitado.c === 1 ? '1 cupo' : `${invitado.c} cupos`) : '');
+  const n = invitado.c || 1; pon('cuposNum', n); pon('cuposTxt', n === 1 ? 'cupo reservado' : 'cupos reservados');
   cel.blur(); fase = 'flor'; document.body.classList.add('floreciendo'); sonar(true);
   await espera(quieto ? 50 : 1500);
   $('main').inert = false; document.body.classList.remove('cerrada'); scrollTo(0, 0); medir(); fase = 'dentro'; document.body.classList.add('abierta'); $('h1').focus({ preventScroll: true });

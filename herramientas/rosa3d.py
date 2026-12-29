@@ -1,5 +1,5 @@
 """Renderiza la rosa, los pétalos sueltos y las telas del fondo con Blender (pip install bpy).
-Uso: python rosa3d.py rosa|petalo|sobre|muestras|tela-clara|tela-vino SALIDA [ancho] [muestras] [desde] [hasta] [total]"""
+Uso: python rosa3d.py rosa|petalo|sobre|muestras|lazo|tela-clara|tela-vino SALIDA [ancho] [muestras] [desde] [hasta] [total]"""
 import sys, math, random, os
 import bpy
 from mathutils import Vector
@@ -184,6 +184,71 @@ elif modo == 'sobre':
     rng = random.Random(15)
     for i in range(46): p = malla_petalo('s', Petalo(i, 46, rng), 1, ce); p.scale = (.19, .19, .09); p.location = (0, -.2, .14)
     for k, c in enumerate([(.83, .62, .57), (.56, .24, .24), (.24, .012, .032)]): b.inputs['Base Color'].default_value = (*c, 1); render(f'sobre_{k}.png', ancho, round(ancho * .68))
+elif modo == 'lazo':
+    # moño de satén sobre una tarjeta de 2 × 2.8: las orejas se escurren por el nudo, el nudo se abre y las dos cintas quedan sueltas
+    mundo((1, .9, .88), .35); luz('clave', (-3, 3.2, 4.5), 1.3, 260, (1, .95, .91), (0, 0, 0)); luz('relleno', (3.5, -2, 3.5), 3, 50, (1, .8, .8), (0, 0, 0)); luz('filo', (2.5, 3.5, 1.5), 1, 90, (1, .85, .82), (0, 0, 0))
+    camara((0, -.45, 9), (0, -.45, 0), orto=4.4)
+    sa = bpy.data.materials.new('saten'); sa.use_nodes = True; nt = sa.node_tree; b = nt.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (.27, .004, .02, 1)
+    pon(b, Roughness=.33, Anisotropic=.55, Sheen_Weight=.35, Sheen_Roughness=.35, Specular_IOR_Level=.5); b.inputs['Sheen Tint'].default_value = (1, .35, .4, 1)
+    uv = nodo(nt, 'ShaderNodeUVMap', uv_map='uv'); mp = nodo(nt, 'ShaderNodeMapping'); mp.inputs['Scale'].default_value = (3, 260, 1); hi = nodo(nt, 'ShaderNodeTexNoise'); pon(hi, Scale=1.0, Detail=2.0); bu = nodo(nt, 'ShaderNodeBump'); pon(bu, Strength=.05, Distance=.004)
+    nt.links.new(uv.outputs[0], mp.inputs[0]); nt.links.new(mp.outputs[0], hi.inputs['Vector']); nt.links.new(hi.outputs[0], bu.inputs['Height']); nt.links.new(bu.outputs[0], b.inputs['Normal'])
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, -.012)); ca = bpy.context.object; ca.scale = (2, 2.8, 1); ca.is_shadow_catcher = True
+    AN = .165  # medio ancho de la cinta
+    def cinta(centro, ancho_dir, pinza, largo, pico=False, n=150, m=18, fase=0.0):
+        """centro(t), ancho_dir(t) y pinza(t) (0 = abierta, 1 = recogida en el nudo) describen la cinta; pico corta la punta en V."""
+        V, F, U = [], [], []
+        P = [Vector(centro(j / n)) for j in range(n + 1)]
+        for j in range(n + 1):
+            t = j / n; tg = (P[min(n, j + 1)] - P[max(0, j - 1)]).normalized(); d = Vector(ancho_dir(t)); d = (d - tg * d.dot(tg)).normalized(); no = tg.cross(d); g = pinza(t)
+            for i in range(m + 1):
+                u = i / m * 2 - 1; p = P[j] + d * (u * AN * mez(1, .36, g)) + no * (g * .045 * math.sin(u * 7.5 + fase) + .012 * math.sin(u * 3 + t * 9 + fase) + .010 * (abs(u) ** 6))
+                if pico and t > .8: p -= tg * ((1 - abs(u)) * .16 * ((t - .8) / .2) ** 2)
+                V.append(p); U.append((t * largo, i / m))
+        for j in range(n):
+            for i in range(m): k = j * (m + 1) + i; F.append((k, k + 1, k + m + 2, k + m + 1))
+        me = bpy.data.meshes.new('cinta'); me.from_pydata(V, [], F); ul = me.uv_layers.new(name='uv')
+        for l in me.loops: ul.data[l.index].uv = U[l.vertex_index]
+        for q in me.polygons: q.use_smooth = True
+        o = bpy.data.objects.new('cinta', me); E.collection.objects.link(o); me.materials.append(sa)
+        so = o.modifiers.new('g', 'SOLIDIFY'); so.thickness = .007; so.offset = 0
+        return o
+    def catmull(Q):
+        Q = [Vector(q) for q in Q]
+        def f(t):
+            x = min(t, .99999) * (len(Q) - 1); i = int(x); x -= i; p1, p2 = Q[i], Q[i + 1]; p0 = Q[i - 1] if i else p1 * 2 - p2; p3 = Q[i + 2] if i + 2 < len(Q) else p2 * 2 - p1
+            return .5 * (2 * p1 + (p2 - p0) * x + (2 * p0 - 5 * p1 + 4 * p2 - p3) * x * x + (3 * p1 - p0 - 3 * p2 + p3) * x ** 3)
+        return f
+    for q in range(desde, hasta + 1):
+        w = q / max(1, total - 1); objs = []
+        s1 = 1 - suave(.0, .52, w); s2 = 1 - suave(.06, .60, w)   # tamaño de cada oreja
+        nudo = suave(.46, .74, w); cae = suave(.62, 1, w)          # el nudo se abre y las cintas se sueltan
+        for lado, tam in ((-1, s1), (1, s2)):
+            if tam > .03:
+                A, B, C, ro = .98 * tam + .05, .30 * (.3 + .7 * tam), .15 * tam, rad(20 + 8 * (1 - tam))
+                def oreja(t, A=A, B=B, C=C, ro=ro, lado=lado, tam=tam):
+                    # sale por delante y abajo, da la vuelta y regresa por detrás y arriba: así se ve el hueco de la oreja
+                    f = t * math.tau; x = A * (1 - math.cos(f)) / 2; e = math.sin(f) * math.sin(f / 2) ** .5 if 0 < t < 1 else 0
+                    y = -C * e - .16 * tam * (x / A) ** 3; return (lado * (x * math.cos(ro) - y * math.sin(ro)), x * math.sin(ro) + y * math.cos(ro), .10 + .08 * math.sin(f / 2) + max(-.07, B * e))
+                objs.append(cinta(oreja, lambda t: (0, math.cos(rad(24)), math.sin(rad(24))), lambda t: 1 - suave(0, .27, min(t, 1 - t)), 2 * A, fase=lado))
+            # banda desde el borde de la tarjeta hasta el nudo y, desde ahí, la punta; al soltarse, todo cuelga en onda
+            L = 1.12 + .62 * (1 - tam); an = rad(mez(24, 13, 1 - tam)) * lado; k = cae
+            Q0 = [(lado * 1.02, 0, .014), (lado * .68, 0, .014), (lado * .34, 0, .02), (lado * .06, 0, .075 - .03 * nudo)]
+            for h in (.12, .32, .55, .78, 1):
+                Q0.append((-lado * -1 * math.sin(abs(an)) * L * h * 1 + lado * .05 * math.sin(h * 6 + lado), -L * h * math.cos(an), .07 + .055 * math.sin(h * 7.5 + 1.2 * lado) + .03 * h))
+            N = len(Q0); Q1 = [(lado * (.80 - .46 * suave(0, .8, i / (N - 1)) + .13 * math.sin(i * .95 + .3 * lado)), .30 - (2.55 + .16 * lado) * i / (N - 1), .10 + .07 * math.sin(i * 1.3 + lado)) for i in range(N)]
+            ce = catmull([Vector(a).lerp(Vector(c), k) for a, c in zip(Q0, Q1)])
+            tan = lambda t, ce=ce: (ce(min(1, t + .01)) - ce(max(0, t - .01)))
+            def lateral(t, tan=tan, lado=lado, k=k):
+                g = tan(t); v = Vector((g.y, -g.x, 0)).normalized() * -lado; r = .38 * math.sin(t * 7 + lado) * suave(.4, .6, t) + .55 * k * math.sin(t * 8 + lado); return (v.x, v.y, r)
+            objs.append(cinta(ce, lateral, lambda t, nudo=nudo: math.exp(-((t - .39) / .085) ** 2) * (1 - nudo), 3, pico=True, fase=2 * lado))
+        if nudo < .97:  # vuelta del nudo: se afloja, crece y se escurre hacia abajo
+            r = mez(.13, .30, nudo); fin = mez(1, .12, nudo)
+            def vuelta(t, r=r, fin=fin, nudo=nudo):
+                g = rad(84) - t * rad(168) * fin; return (.03 * math.sin(t * 3) + nudo * .10 * t, (r + .02) * math.sin(g) - nudo * .22, .05 + (r + .10) * max(0, math.cos(g)) ** .7 * mez(1, .7, nudo))
+            objs.append(cinta(vuelta, lambda t: (1, .10, 0), lambda t: .42 * (1 - nudo), .8, n=60, fase=.6))
+        ca.hide_render = False
+        render(f'lazo_{q:02d}.png', ancho, round(ancho * 1.25))
+        for o in objs: bpy.data.objects.remove(o)
 else:
     clara = modo == 'tela-clara'
     # tela satinada: pliegues largos en diagonal hechos con ruido deformado
