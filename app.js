@@ -101,6 +101,7 @@ function cuadro(ahora) {
     }
     const pc = lim(avance('carta', y) * 1.25); palabras.forEach((s, i) => s.classList.toggle('ya', i < pc * palabras.length));
     document.body.classList.toggle('noche', avance('corazon', y) > .37);
+    marcar(y);
     const t = lim(y / alto); if (t !== total) { total = t; fondos.forEach(f => { f.style.transform = `translate3d(0,${(-t * VH * .05).toFixed(1)}px,0)`; });
       hilo.style.transform = `scaleY(${t.toFixed(4)})`; capullo.style.transform = `translateY(${(t * VH * .56).toFixed(1)}px) rotate(45deg)`; }
   }
@@ -123,6 +124,16 @@ function cuadro(ahora) {
     cx.save(); cx.translate(h.x * W, h.y * H); cx.rotate(h.g + ahora * .0001 * h.v); cx.globalAlpha = (h.z === 2 ? .55 : .9) * borde;
     cx.drawImage(im, Math.floor(h.f) * L, h.p * L, L, L, -h.s / 2, -h.s / 2, h.s, h.s); cx.restore(); }
   requestAnimationFrame(cuadro);
+}
+
+/* ---------- Barra de botones: lleva a cada parte, en el punto donde ya se ve completa ---------- */
+const irA = $$('#barra button');
+irA.forEach(b => b.addEventListener('click', () => { const t = topes.find(o => o.id === b.dataset.ir);
+  scrollTo({ top: Math.round(t.y + (t.h - VH) * b.dataset.p), behavior: quieto ? 'auto' : 'smooth' }); }));
+let parte = '';
+function marcar(y) {
+  const o = topes.filter(t => y >= t.y - VH * .5).pop(), id = o ? o.id : ''; if (id === parte) return; parte = id;
+  irA.forEach(b => b.dataset.ir === id ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
 }
 
 /* ---------- Entrada: los datos de cada invitado van cifrados con su celular ---------- */
