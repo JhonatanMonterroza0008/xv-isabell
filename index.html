@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#EBD3CD">
+<title>Mis XV · Isabell Sophia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Imperial+Script&family=Marcellus&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body class="cerrada">
+<canvas id="lienzo" aria-hidden="true"></canvas>
+
+<form id="puerta" novalidate>
+  <div class="p-arriba"><p class="xv">Mis quince</p><p class="firma" data-t="nombre"></p></div>
+  <div class="p-abajo">
+    <label for="cel">Escribe tu celular y mira cómo florece</label>
+    <input id="cel" type="tel" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="300 000 0000" aria-describedby="p-msg">
+    <button type="submit">Entrar</button>
+    <p id="p-msg" role="alert"></p>
+  </div>
+</form>
+
+<div id="tallo" aria-hidden="true"><i></i><b></b></div>
+<button id="mini" type="button" aria-label="Pausar o reanudar la música" aria-pressed="false"><span class="vinilo"><img alt=""></span></button>
+
+<main inert>
+  <section id="portada"><div class="fijo">
+    <p class="xv">Mis quince</p>
+    <h1><span class="n1"></span><span class="n2"></span></h1>
+    <p class="dia" data-t="fechaCorta"></p>
+    <p class="baja">Desliza</p>
+  </div></section>
+
+  <section id="carta"><div class="fijo">
+    <p class="para">Para <strong data-t="invitado"></strong></p>
+    <p id="palabras"></p>
+  </div></section>
+
+  <section id="corazon"><div class="fijo">
+    <h2>Falta poco</h2>
+    <div class="reloj" role="timer">
+      <div><b id="d">0</b><span>días</span></div><div><b id="h">0</b><span>horas</span></div>
+      <div><b id="m">0</b><span>min</span></div><div><b id="s">0</b><span>seg</span></div>
+    </div>
+  </div></section>
+
+  <section id="fiesta"><div class="fijo"><div class="pase">
+    <div class="cara tapa"><img alt="" class="rosa-img"><p class="firma" data-t="nombre"></p></div>
+    <div class="cara dentro">
+      <p class="grande" data-t="diaNum"></p><p class="mes" data-t="mes"></p>
+      <p class="hora" data-t="hora"></p>
+      <h2 data-t="lugar"></h2><p data-t="direccion"></p>
+      <p class="cupos" data-t="cupos"></p>
+      <div class="acc"><a id="mapa" class="enlace" target="_blank" rel="noopener">Cómo llegar</a><button id="agenda" class="enlace" type="button">Guardar la fecha</button></div>
+    </div>
+  </div></div></section>
+
+  <section id="disco"><div class="fijo">
+    <button id="toca" type="button" aria-label="Poner o pausar la música"><span class="vinilo"><img alt=""></span><span class="brazo"></span></button>
+    <h2>Que suene nuestro vals</h2><p>Toca el disco para ponerlo o pausarlo.</p>
+  </div></section>
+
+  <section id="vestir"><div class="fijo">
+    <h2>Cómo vestir</h2><p class="traje" data-t="vestimenta"></p>
+    <div class="telas" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <p data-t="reservados"></p>
+  </div></section>
+
+  <section id="sobres"><div class="fijo">
+    <div class="lluvia" aria-hidden="true"></div>
+    <div class="nota"><h2>Lluvia de sobres</h2><p data-t="regalo"></p></div>
+  </div></section>
+
+  <section id="respuesta"><div class="fijo">
+    <h2><span data-t="invitadoCorto"></span>, ¿vienes?</h2>
+    <div class="elige"><button type="button" data-r="si">Sí, ahí estaré</button><button type="button" data-r="no">No podré ir</button></div>
+    <p id="r-msg" role="status">Se abre WhatsApp con tu respuesta escrita. Solo falta enviarla.</p>
+  </div></section>
+
+  <footer id="final"><p class="firma" data-t="nombre"></p><p data-t="fechaCorta"></p></footer>
+</main>
+<script src="datos.js"></script>
+<script src="invitados.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
