@@ -5,13 +5,14 @@ window.DATOS = {
   fecha: '2027-01-09',
   hora: '19:00',
   duracionHoras: 6,
-  lugar: 'Salón de Eventos Super In',
-  direccion: 'Calle 70 # 43 – 37, Barranquilla',
-  mapa: 'https://maps.app.goo.gl/aE5GPoQjr41SYxSC7',
+  lugar: 'La Magnífica Gastro Bar',
+  direccion: 'Cra. 45 # 85 – 22, Barranquilla',
+  mapa: 'https://www.google.com/maps/search/?api=1&query=La%20Magnifica%20gastro%20bar%2C%20Cra.%2045%20%2385-22%2C%20Barranquilla',
+  waze: 'https://waze.com/ul?ll=11.0016155,-74.8215048&navigate=yes',
   whatsapp: '573045980693', // con 57 adelante
   carta: 'Hoy dejo de ser la niña que soñaba con este día para empezar a vivirlo. Gracias a quienes me han visto crecer, pétalo a pétalo. Quiero que estén conmigo cuando florezca.',
   vestimenta: 'Formal',
   reservados: 'Los tonos rojos son solo de la quinceañera. Por favor, no los uses.',
   regalo: 'Tu presencia es mi mejor regalo. Si quieres darme un detalle, habrá lluvia de sobres.',
-  musica: ''                // ej: 'cancion.mp3'. Vacío = vals de caja de música
+  musica: 'perfect.mp3'     // archivo en esta carpeta
 };

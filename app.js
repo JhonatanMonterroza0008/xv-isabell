@@ -17,12 +17,12 @@ pon('mes', `${fmt({ weekday: 'long' })}, ${fmt({ month: 'long' })} ${fmt({ year:
 pon('hora', fmt({ hour: 'numeric', minute: '2-digit', hour12: true }));
 pon('lugar', D.lugar || 'Lugar por confirmar'); pon('direccion', D.direccion);
 pon('vestimenta', D.vestimenta); pon('reservados', D.reservados); pon('regalo', D.regalo);
-if (D.mapa) $('#mapa').href = D.mapa; else $('#mapa').hidden = true;
+for (const m of ['mapa', 'waze']) if (D[m]) $('#' + m).href = D[m]; else $('#' + m).hidden = true;
 let li = 0;
 $('h1').setAttribute('aria-label', D.nombre.join(' '));
 ['.n1', '.n2'].forEach((s, k) => { const e = $(s); e.setAttribute('aria-hidden', 'true');
   for (const c of D.nombre[k] || '') { const i = document.createElement('i'); i.textContent = c; i.style.setProperty('--i', li++); e.append(i); } });
-const palabras = D.carta.split(' ').map(w => { const s = document.createElement('span'); s.textContent = w; $('#palabras').append(s, ' '); return s; });
+const palabras = D.carta.split(' ').map(w => { const s = document.createElement('span'); s.textContent = w; s.style.setProperty('--i', $$('#palabras span').length); $('#palabras').append(s, ' '); return s; });
 
 /* ---------- La rosa: 16 imágenes 3D, de botón a flor abierta ---------- */
 const N = 16, cv = $('#lienzo'), cx = cv.getContext('2d'), cuadros = new Array(N).fill(null);
@@ -98,7 +98,7 @@ let total = -1; const fondos = $$('.fondo'), hilo = $('#tallo i'), capullo = $('
 const M2 = () => Math.hypot(W, H) * 1.8;
 function desatar(y, k) {
   const o = topes.find(t => t.id === 'honor'); if (!o || y < o.y - VH || y > o.y + o.h) return;
-  const p = lim((y - o.y + VH * .5) / (o.h - VH * .5)); lazoP = mez(lazoP, lim((p - .2) / .42), k);
+  const p = lim((y - o.y + VH * .5) / (o.h - VH * .5)); lazoP = mez(lazoP, lim((p - .29) / .33), k);
   const q = Math.round(lazoP * (NL - 1)); let im = null;
   for (let d = 0; d < NL && !im; d++) im = lazos[q - d] || lazos[q + d];
   if (im && im !== lazoVisto) { lazoVisto = im; lx.clearRect(0, 0, lz.width, lz.height); lx.drawImage(im, 0, 0, lz.width, lz.height); }
@@ -113,9 +113,9 @@ function cuadro(ahora) {
       const p = o.id === 'portada' || o.id === 'carta' || o.id === 'corazon' ? (y - o.y) / (o.h - VH) : (y - o.y + VH * .5) / (o.h - VH * .5);
       o.s.style.setProperty('--p', lim(p).toFixed(4));
     }
-    const pc = lim(avance('carta', y) * 1.25); palabras.forEach((s, i) => s.classList.toggle('ya', i < pc * palabras.length));
+    $('#palabras').classList.toggle('ya', avance('carta', y) > -1.6);
     document.body.classList.toggle('noche', avance('corazon', y) > .37);
-    marcar(y);
+    marcar(y); rotular(y);
     const t = lim(y / alto); if (t !== total) { total = t; fondos.forEach(f => { f.style.transform = `translate3d(0,${Math.round(-t * VH * .05)}px,0)`; });
       hilo.style.transform = `scaleY(${t.toFixed(4)})`; capullo.style.transform = `translateY(${(t * VH * .56).toFixed(1)}px) rotate(45deg)`; }
   }
@@ -143,19 +143,31 @@ function cuadro(ahora) {
 
 /* ---------- Barra de botones: lleva a cada parte, en el punto donde ya se ve completa ---------- */
 const irA = $$('#barra button');
-let viaje = 0;
-const parar = () => { viaje++; };
+let viaje = 0, destino = null;
+const parar = e => { if (e.target.closest && e.target.closest('#barra, #sigue')) return; viaje++; destino = null; };
 for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, parar, { passive: true });
+addEventListener('touchmove', () => { viaje++; destino = null; }, { passive: true });
 // recorre la página sola; si la persona toca o desliza, se detiene
-const viajar = (a, ms) => new Promise(ok => { const id = ++viaje, de = scrollY, t0 = performance.now();
-  (function paso(t) { if (id !== viaje) return ok(false); const k = lim((t - t0) / ms); scrollTo(0, de + (a - de) * suave(k)); k < 1 ? requestAnimationFrame(paso) : ok(true); })(t0); });
+const viajar = (a, ms) => new Promise(ok => { const id = ++viaje, de = scrollY, t0 = performance.now(); destino = a;
+  if (quieto) { scrollTo(0, a); destino = null; return ok(true); }
+  (function paso(t) { if (id !== viaje) return ok(false); const k = lim((t - t0) / ms); scrollTo(0, de + (a - de) * suave(k)); if (k < 1) return requestAnimationFrame(paso); destino = null; ok(true); })(t0); });
+const punto = (id, p) => { const t = topes.find(o => o.id === id); return Math.round(t.y + (t.h - VH) * p); };
+const enfocar = id => { const h = $('#' + id).querySelector('h1, .dentro h2, h2, .para'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };
 irA.forEach(b => b.addEventListener('click', async () => {
-  const t = topes.find(o => o.id === b.dataset.ir), fin = Math.round(t.y + (t.h - VH) * b.dataset.p), h = t.s.querySelector('h1, .dentro h2, h2');
-  if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
-  if (quieto) return scrollTo(0, fin);
+  const id = b.dataset.ir, fin = punto(id, b.dataset.p); enfocar(id);
   // al pase se llega con el lazo puesto, y se desata solo
-  if (t.id === 'honor') { if (await viajar(t.y, 900)) await viajar(fin, 4200); } else viajar(fin, 1100);
+  if (id === 'honor' && !quieto) { if (await viajar(punto(id, 0), 900)) await viajar(fin, 3000); } else viajar(fin, 1000);
 }));
+
+/* ---------- Botón Siguiente: una parte por toque, para quien no quiere deslizar ---------- */
+const PASOS = [['portada', 0], ['carta', .5], ['corazon', .95], ['honor', 0], ['honor', .95], ['fiesta', .8], ['vestir', .7], ['sobres', .5], ['respuesta', .5]].filter(([id, p]) => !(quieto && id === 'honor' && p));
+const sigue = $('#sigue'); let rotulo = '';
+const proximo = y => PASOS.find(([id, p]) => punto(id, p) > y + VH * .1);
+sigue.addEventListener('click', e => { if (e.detail > 1) return; const n = proximo(destino ?? scrollY); if (!n) return;
+  viajar(punto(...n), n[0] === 'honor' && n[1] ? 3000 : n[0] === 'corazon' ? 1700 : 1000).then(ok => { if (!ok) return;
+    if (n[0] === 'respuesta') enfocar(n[0]); else $('#voz').textContent = $('#' + n[0]).querySelector('h1, .dentro h2, h2, .para').textContent; }); });
+function rotular(y) { const n = proximo(y), r = !n ? '' : n[0] === 'honor' && n[1] ? 'Soltar el lazo' : 'Siguiente'; if (r === rotulo) return; rotulo = r;
+  sigue.classList.toggle('fin', !r); if (r) sigue.firstElementChild.textContent = r; }
 let parte = '';
 function marcar(y) {
   const o = topes.filter(t => y >= t.y - VH * .5).pop(), id = o ? o.id : ''; if (id === parte) return; parte = id;
@@ -200,25 +212,16 @@ function contar() { const r = Math.max(0, cuando - Date.now()) / 1000; $('#d').t
   if (!r) $('#corazon h2').textContent = 'Llegó el día'; }
 contar(); setInterval(contar, 1000);
 
-/* ---------- Música: archivo propio o vals de caja de música ---------- */
-let ac, gan, audio, suena = false, reloj, prox = 0, paso = 0;
-const ACO = [[50, 57, 62, 66], [49, 57, 61, 64], [47, 54, 59, 62], [42, 54, 57, 61], [43, 55, 59, 62], [50, 57, 62, 66], [43, 55, 59, 64], [45, 55, 57, 61]];
-const MEL = [78, 0, 81, 76, 0, 73, 74, 0, 78, 73, 0, 69, 71, 74, 79, 78, 0, 74, 76, 79, 83, 81, 0, 0, 86, 0, 81, 85, 81, 76, 83, 0, 78, 81, 78, 73, 79, 78, 76, 78, 0, 74, 76, 0, 73, 74, 0, 0];
-function nota(m, t, v, dur) { const f = 440 * 2 ** ((m - 69) / 12); [[1, 1], [3, .16], [5.4, .05]].forEach(([k, g]) => { const o = ac.createOscillator(), a = ac.createGain(); o.frequency.value = f * k;
-  a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(v * g, t + .008); a.gain.exponentialRampToValueAtTime(.0001, t + dur / Math.sqrt(k)); o.connect(a).connect(gan); o.start(t); o.stop(t + dur); }); }
-function programar() { while (prox < ac.currentTime + .4) { const i = paso % MEL.length, c = ACO[Math.floor(i / 3) % 8]; if (MEL[i]) nota(MEL[i], prox, .16, 2.4);
-  if (i % 3 === 0) nota(c[0], prox, .15, 2.2); else { nota(c[1 + i % 3 - 1], prox, .05, 1.2); nota(c[3], prox, .05, 1.2); } prox += .43; paso++; } }
-function despertar() {
-  if (D.musica) { if (!audio) { audio = new Audio(D.musica); audio.loop = true; audio.volume = .7; audio.muted = true; audio.play().catch(() => {}); } return; }
-  if (!ac) { ac = new (window.AudioContext || webkitAudioContext)(); gan = ac.createGain(); gan.gain.value = .8; const e = ac.createDelay(1), r = ac.createGain(); e.delayTime.value = .31; r.gain.value = .26; gan.connect(ac.destination); gan.connect(e); e.connect(r).connect(e); r.connect(ac.destination); }
-  ac.resume();
-}
+/* ---------- Música ---------- */
+let audio, suena = false;
+// el iPhone solo deja sonar si se pide en el mismo toque: arranca muda y luego se oye desde el principio
+function despertar() { if (audio) return; audio = new Audio(D.musica); audio.loop = true; audio.volume = .7; audio.muted = true; audio.play().catch(() => {}); }
 function sonar(si) { despertar(); suena = si;
-  if (audio) { audio.muted = false; si ? audio.play().catch(() => sonarNo()) : audio.pause(); }
-  else { clearInterval(reloj); if (si) { ac.resume(); prox = ac.currentTime + .1; programar(); reloj = setInterval(programar, 120); } else ac.suspend(); }
+  if (audio.muted) { audio.muted = false; audio.currentTime = 0; }
+  si ? audio.play().catch(() => { if (suena) sonarNo(); }) : audio.pause();
   document.body.classList.toggle('sonando', si); $('#mini').setAttribute('aria-pressed', si); }
-function sonarNo() { suena = false; document.body.classList.remove('sonando'); }
-$('#mini').onclick = $('#toca').onclick = () => sonar(!suena);
+function sonarNo() { suena = false; document.body.classList.remove('sonando'); $('#mini').setAttribute('aria-pressed', false); }
+$('#mini').onclick = () => sonar(!suena);
 document.addEventListener('visibilitychange', () => { if (document.hidden && suena) sonar(false); });
 
 /* ---------- Calendario y respuesta ---------- */
