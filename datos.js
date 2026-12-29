@@ -11,7 +11,7 @@ window.DATOS = {
   whatsapp: '573045980693', // con 57 adelante
   carta: 'Hoy dejo de ser la niña que soñaba con este día para empezar a vivirlo. Gracias a quienes me han visto crecer, pétalo a pétalo. Quiero que estén conmigo cuando florezca.',
   vestimenta: 'Formal',
-  reservados: 'El palo de rosa y el vino tinto son los colores de la quinceañera.',
+  reservados: 'Los tonos rojos son solo de la quinceañera. Por favor, no los uses.',
   regalo: 'Tu presencia es mi mejor regalo. Si quieres darme un detalle, habrá lluvia de sobres.',
   musica: ''                // ej: 'cancion.mp3'. Vacío = vals de caja de música
 };
