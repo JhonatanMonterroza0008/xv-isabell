@@ -8,7 +8,7 @@ window.DATOS = {
   lugar: 'Salón de Eventos Super In',
   direccion: 'Calle 70 # 43 – 37, Barranquilla',
   mapa: 'https://maps.app.goo.gl/aE5GPoQjr41SYxSC7',
-  whatsapp: '',             // PENDIENTE: con 57, ej: 573001234567. Vacío = el invitado elige el chat
+  whatsapp: '573045980693', // con 57 adelante
   carta: 'Hoy dejo de ser la niña que soñaba con este día para empezar a vivirlo. Gracias a quienes me han visto crecer, pétalo a pétalo. Quiero que estén conmigo cuando florezca.',
   vestimenta: 'Formal',
   reservados: 'El palo de rosa y el vino tinto son los colores de la quinceañera.',
