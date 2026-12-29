@@ -24,101 +24,104 @@ $('h1').setAttribute('aria-label', D.nombre.join(' '));
   for (const c of D.nombre[k] || '') { const i = document.createElement('i'); i.textContent = c; i.style.setProperty('--i', li++); e.append(i); } });
 const palabras = D.carta.split(' ').map(w => { const s = document.createElement('span'); s.textContent = w; $('#palabras').append(s, ' '); return s; });
 
-/* ---------- La rosa ---------- */
-const N = 38, cv = $('#lienzo'), cx = cv.getContext('2d');
-const abre = new Array(N).fill(0);           // apertura de cada pétalo
-const tono = (a, b, t) => `rgb(${a.map((v, i) => Math.round(mez(v, b[i], t)))})`;
-const petalo = [...Array(N)].map((_, i) => { const t = i / (N - 1); return {
-  t, ang: i * 2.39996, j: Math.sin(i * 7.3) * .5,
-  base: tono([34, 5, 12], [104, 18, 36], t), medio: tono([92, 14, 32], [176, 78, 88], t), borde: tono([150, 36, 56], [226, 176, 172], t) }; });
-// Cada pétalo se dibuja una sola vez en su propia imagen; luego solo se mueve y se escala.
-const L0 = 230, sello = petalo.map(p => {
-  const w0 = L0 * (.13 + .36 * p.t) / (.17 + .32 * p.t), s = document.createElement('canvas'), ox = L0 * .5, oy = w0 * 1.05;
-  s.width = Math.ceil(L0 * 1.75); s.height = Math.ceil(w0 * 2.1);
-  const c = s.getContext('2d'), l = L0, w = w0; c.translate(ox, oy);
-  const forma = k => { c.beginPath(); c.moveTo(-l * .35, 0);
-    c.bezierCurveTo(-l * .1, -w * 1.05 * k, l * .75 * k, -w * 1.15 * k, l * k, -w * .32);
-    c.quadraticCurveTo(l * (1.1 + p.j * .08) * k, 0, l * k, w * .36);
-    c.bezierCurveTo(l * .72 * k, w * 1.15 * k, -l * .1, w * 1.05 * k, -l * .35, 0); };
-  forma(1.04); c.fillStyle = 'rgba(74,10,24,.4)'; c.fill(); forma(1);
-  const g = c.createRadialGradient(-l * .2, 0, l * .1, l * .1, 0, l * 1.12);
-  g.addColorStop(0, p.base); g.addColorStop(.62, p.medio); g.addColorStop(1, p.borde);
-  c.fillStyle = g; c.fill(); c.lineWidth = 2.5; c.strokeStyle = p.borde; c.globalAlpha = .75; c.stroke();
-  return { s, ox, oy, w0 };
-});
-function rosa(c, x, y, R, giro, ap) {
-  const lejania = Math.hypot(W || 0, H || 0) / 2;
-  for (let i = N - 1; i >= 0; i--) {
-    const p = petalo[i], q = sello[i], a = typeof ap === 'number' ? ap : ap[i];
-    const d = R * (.02 + .5 * Math.pow(p.t, .85)) * mez(.3, 1, a) * .55, w = R * (.13 + .36 * p.t) * mez(.62, 1, a), l = R * (.17 + .32 * p.t) * mez(.72, 1, a);
-    if (lejania && R > lejania * 1.5 && d - l * .5 > lejania) continue;   // fuera de la pantalla
-    c.save(); c.translate(x, y); c.rotate(p.ang + giro + p.j * .2 + (1 - a) * .7); c.translate(d, 0); c.scale(l / L0, w / q.w0);
-    c.drawImage(q.s, -q.ox, -q.oy); c.restore();
-  }
+/* ---------- La rosa: 16 imágenes 3D, de botón a flor abierta ---------- */
+const N = 16, cv = $('#lienzo'), cx = cv.getContext('2d'), cuadros = new Array(N).fill(null);
+const RADIO = 310 / 800, CORAZON = .455;     // radio de la flor abierta y altura de su centro dentro de la imagen
+let grande = null, flor = 0, W, H, VH = 0, hueco = null, topes = [], alto = 1;
+const cargar = u => new Promise(ok => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = () => ok(null); i.src = u; });
+(async () => {
+  const uno = async i => { cuadros[i] = await cargar(`img/rosa_${String(Math.round(i * 31 / 15)).padStart(2, '0')}.webp`); };
+  await uno(0);
+  // primero unas pocas repartidas, para poder florecer aunque el internet sea lento; luego el resto
+  const orden = [15, 4, 8, 11, 2, 6, 13]; for (let i = 1; i < N; i++) if (!orden.includes(i)) orden.push(i);
+  const fila = async () => { while (orden.length) await uno(orden.shift()); };
+  await Promise.all([fila(), fila(), fila(), fila()]);
+  grande = await cargar('img/rosa_grande.webp');
+})();
+const cercano = i => { for (let d = 0; d < N; d++) { if (cuadros[i - d]) return cuadros[i - d]; if (cuadros[i + d]) return cuadros[i + d]; } return null; };
+function rosa(x, y, R, giro, b, a) {
+  const S = R / RADIO, f = lim(b) * (N - 1), i = Math.floor(f), k = f - i;
+  const pinta = (im, al) => { if (im && al > .01) { cx.globalAlpha = al; cx.drawImage(im, -S / 2, -S * CORAZON, S, S); } };
+  cx.save(); cx.translate(x, y); cx.rotate(giro);
+  if (grande && b > .985) pinta(grande, a); else { pinta(cercano(i), a); if (k > .02 && cuadros[i + 1]) pinta(cuadros[i + 1], a * k); }
+  cx.restore(); cx.globalAlpha = 1;
 }
-let W, H, topes = [], alto = 1;
-{ const s = document.createElement('canvas'); s.width = s.height = 360; rosa(s.getContext('2d'), 180, 180, 205, .4, 1);
-  const u = s.toDataURL(); $$('.vinilo img,.rosa-img').forEach(i => { i.src = u; });
-  const cols = ['#EBD3CD', '#C98E8E', '#8C1A30', '#F7EAE5'];
-  for (let i = 0; i < 13; i++) { const e = document.createElement('div'); e.className = 'sobre';
-    const v = { w: 74 + (i * 37) % 62 + 'px', x: (i * 41) % 96 - 6 + '%', v: 1.1 + (i * 7 % 10) / 9, o: -((i * 3) % 10) / 12, r: ((i * 53) % 140 - 70) + 'deg', k: cols[i % 4] };
-    for (const k in v) e.style.setProperty('--' + k, v[k]);
-    const im = new Image(); im.src = u; im.alt = ''; e.append(im); $('.lluvia').append(e); } }
+for (let i = 0; i < 13; i++) { const e = document.createElement('img'); e.className = 'sobre'; e.alt = ''; e.src = `img/sobre_${i % 3}.webp`;
+  const v = { w: 96 + (i * 37) % 70 + 'px', x: (i * 41) % 96 - 10 + '%', v: 1.1 + (i * 7 % 10) / 9, o: -((i * 3) % 10) / 12, r: ((i * 53) % 120 - 60) + 'deg' };
+  for (const k in v) e.style.setProperty('--' + k, v[k]); $('.lluvia').append(e); }
+
+/* ---------- Pétalos sueltos: 2 pétalos × 12 giros, y una copia desenfocada para los cercanos ---------- */
+const petalos = {};
+cargar('img/petalos.webp').then(im => { petalos.nitido = im; }); cargar('img/petalos_cerca.webp').then(im => { petalos.cerca = im; });
 
 /* ---------- Escenas ligadas al scroll ---------- */
 const secs = $$('main section');
 function medir() {
-  const q = Math.min(devicePixelRatio || 1, innerWidth > 900 ? 1.25 : 2); W = innerWidth; H = cv.clientHeight || innerHeight;
-  cv.width = W * q; cv.height = H * q; cx.setTransform(q, 0, 0, q, 0, 0);
+  const w = innerWidth, q = Math.min(devicePixelRatio || 1, w > 900 ? 1.25 : 2);
+  // la barra del navegador del celular aparece y desaparece: ese cambio pequeño de alto se ignora
+  if (w !== W || Math.abs(innerHeight - VH) > 120) VH = innerHeight;
+  W = w; H = cv.clientHeight || VH;
+  const cw = Math.round(W * q), ch = Math.round(H * q);
+  if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+  cx.setTransform(q, 0, 0, q, 0, 0);
   topes = secs.map(s => ({ s, id: s.id, y: s.offsetTop, h: s.offsetHeight })); alto = document.documentElement.scrollHeight - innerHeight;
+  if (fase === 'puerta') { // espacio libre entre el nombre y el formulario
+    const a = $('.p-arriba').getBoundingClientRect(), b = $('.p-abajo').getBoundingClientRect(), lado = b.left > a.right;
+    hueco = lado ? { x: (a.right + b.left) / 2, y: VH / 2, R: Math.min((b.left - a.right) / 2, VH * .42) } : { x: W / 2, y: (a.bottom + b.top) / 2, R: Math.min((b.top - a.bottom) / 2 * .9, W * .42) }; }
 }
-addEventListener('resize', medir); new ResizeObserver(medir).observe($('main'));
-let digitos = 0, fase = 'puerta', zoom = 0, ultimoY = 0, vel = 0, est = null;
-const hojas = [...Array(quieto ? 0 : 16)].map((_, i) => ({ x: Math.random(), y: Math.random(), s: 6 + Math.random() * 9, v: .3 + Math.random() * .6, g: Math.random() * 6, c: i % 3 ? '#C98E8E' : '#8C1A30' }));
-const avance = (id, y) => { const t = topes.find(o => o.id === id); return (y - t.y) / Math.max(1, t.h - innerHeight); };
+let digitos = 0, fase = 'puerta', ultimoY = 0, vel = 0, est = null;
+addEventListener('resize', medir); new ResizeObserver(medir).observe($('main')); document.fonts && document.fonts.ready.then(medir);
+const hojas = [...Array(quieto ? 0 : 13)].map((_, i) => { const z = i < 2 ? 2 : i < 7 ? 0 : 1; return { x: Math.random(), y: Math.random(), z, s: z === 2 ? 120 : z ? 34 : 50, v: z === 2 ? 1.5 : z ? .45 : .8, g: Math.random() * 6, f: Math.random() * 12, vf: .05 + Math.random() * .06, p: i % 2 }; });
+const avance = (id, y) => { const t = topes.find(o => o.id === id); return (y - t.y) / Math.max(1, t.h - VH); };
 
 function escena(y) {
-  const M = Math.min(W, H), ancho = W >= 900;
-  if (fase === 'puerta') return { x: .5, y: .47, R: M * .4, a: 1, ap: null };
+  const M = Math.min(W, H), ancho = W >= 900 || (W > VH && VH <= 480);
+  if (fase === 'puerta') return { x: hueco.x / W, y: hueco.y / H, R: hueco.R, a: 1, ap: Math.round(digitos / 10 * .74 * (N - 1)) / (N - 1) };
   if (fase === 'flor') return { x: .5, y: .5, R: M * .62, a: 1, ap: 1 };
   const p1 = lim(avance('portada', y)), p2 = lim(avance('carta', y)), p3 = avance('corazon', y), t2 = topes[1].y, t3 = topes[2].y;
-  const fin = lim((y - (alto - innerHeight * 1.1)) / innerHeight);
-  if (fin > 0) return { x: .5, y: mez(1.2, .4, suave(fin)), R: M * .46, a: 1, ap: fin };
-  if (y < t2) { const k = suave(lim((y - (t2 - innerHeight)) / innerHeight)); return { x: ancho ? .74 : .5, y: ancho ? .52 : mez(.76, 1.08, k), R: M * mez(.52, .5, k) * (1 + p1 * .1), a: 1, ap: 1 }; }
-  if (y < t3) { const k = suave(lim((y - (t3 - innerHeight)) / innerHeight)); return { x: ancho ? mez(.74, .5, k) : .5, y: ancho ? .5 : mez(1.08 - p2 * .06, .5, k), R: M * .5, a: 1, ap: mez(1, .85, k) }; }
-  const z = lim(p3 / .5), R = M * .5 * Math.pow(Math.hypot(W, H) * 4 / M, z * z);
-  return { x: .5, y: .5, R, a: 1 - lim((p3 - .42) / .14), ap: 1 };
+  const fin = lim((y - (alto - VH * 1.1)) / VH);
+  if (fin > 0) return { x: .5, y: mez(1.2, ancho ? .37 : .4, suave(fin)), R: M * (ancho ? .33 : .46), a: 1, ap: fin };
+  if (y < t2) { const k = suave(lim((y - (t2 - VH)) / VH)); return { x: ancho ? .82 : .5, y: ancho ? .52 : mez(.76, 1.08, k), R: M * mez(.52, .5, k) * (1 + p1 * .1), a: 1, ap: 1 }; }
+  if (y < t3) { const k = suave(lim((y - (t3 - VH)) / VH)); return { x: ancho ? mez(.82, .5, k) : .5, y: ancho ? .5 : mez(1.08 - p2 * .06, .5, k), R: M * .5, a: 1, ap: 1 }; }
+  if (p3 > .52) return { x: .5, y: 1.2, R: M * .46, a: 0, ap: 0 };
+  const z = quieto ? 0 : lim(p3 / .5), R = M * .5 * Math.pow(Math.hypot(W, H) * 2.4 / M, z * z);
+  return { x: .5, y: .5, R, a: 1 - lim((p3 - .4) / .1), ap: 1 };
 }
+let total = -1; const fondos = $$('.fondo'), hilo = $('#tallo i'), capullo = $('#tallo b');
+const M2 = () => Math.hypot(W, H) * 1.8;
 let antes = 0;
 function cuadro(ahora) {
   const dt = Math.min(50, ahora - antes) / 16.7; antes = ahora;
   const y = scrollY; vel = mez(vel, y - ultimoY, .15); ultimoY = y;
   if (fase === 'dentro') {
-    for (const o of topes) if (y > o.y - innerHeight && y < o.y + o.h) {
+    for (const o of topes) if (y > o.y - VH && y < o.y + o.h) {
       // las escenas empiezan un poco antes de fijarse, para que nada quede vacío
-      const p = o.id === 'portada' || o.id === 'carta' || o.id === 'corazon' ? (y - o.y) / (o.h - innerHeight) : (y - o.y + innerHeight * .5) / (o.h - innerHeight * .5);
+      const p = o.id === 'portada' || o.id === 'carta' || o.id === 'corazon' ? (y - o.y) / (o.h - VH) : (y - o.y + VH * .5) / (o.h - VH * .5);
       o.s.style.setProperty('--p', lim(p).toFixed(4));
     }
     const pc = lim(avance('carta', y) * 1.25); palabras.forEach((s, i) => s.classList.toggle('ya', i < pc * palabras.length));
-    document.body.classList.toggle('noche', avance('corazon', y) > .4);
-    document.documentElement.style.setProperty('--total', lim(y / alto).toFixed(4));
+    document.body.classList.toggle('noche', avance('corazon', y) > .37);
+    const t = lim(y / alto); if (t !== total) { total = t; fondos.forEach(f => { f.style.transform = `translate3d(0,${(-t * VH * .05).toFixed(1)}px,0)`; });
+      hilo.style.transform = `scaleY(${t.toFixed(4)})`; capullo.style.transform = `translateY(${(t * VH * .56).toFixed(1)}px) rotate(45deg)`; }
   }
   const m = escena(y); if (!est) est = { ...m };
+  if (est.a < .02 || (est.R > M2() && m.a === 0)) { est = { ...m, a: Math.min(est.a, m.a) }; flor = m.ap; }
   const k = quieto ? 1 : 1 - Math.pow(.86, dt);
   for (const q of ['x', 'y', 'a']) est[q] = mez(est[q], m[q], k);
   est.R = Math.exp(mez(Math.log(est.R), Math.log(m.R), k));
-  for (let i = 0; i < N; i++) {
-    const meta = m.ap === null ? (i >= N - 10 ? (N - 1 - i < digitos ? 1 : 0) : digitos / 10 * .8) : m.ap;
-    abre[i] = mez(abre[i], meta, quieto ? 1 : 1 - Math.pow(.92, dt));
-  }
+  flor = mez(flor, m.ap, quieto ? 1 : 1 - Math.pow(.94, dt));
   cx.clearRect(0, 0, W, H);
-  if (est.a > .01 && est.y * H - est.R < H) { cx.globalAlpha = est.a; rosa(cx, est.x * W, est.y * H, est.R, (quieto ? 0 : ahora * .00004) + y * .0006, abre); cx.globalAlpha = 1; }
+  const giro = quieto ? 0 : Math.sin(ahora * .00035) * .035 + Math.min(y, 6000) * .00005;
+  if (est.a > .01 && est.y * H - est.R * 1.3 < H) rosa(est.x * W, est.y * H, est.R, giro, flor, est.a);
+  const conTexto = fase === 'dentro' && !(avance('corazon', y) > -.1 && avance('corazon', y) < .45);
   for (const h of hojas) {
-    h.y += (h.v + vel * .06) / H * dt * 1.4; h.x += Math.sin(ahora * .0006 + h.g) * .0005 * dt; h.g += .008 * dt;
-    if (h.y > 1.05) { h.y = -.05; h.x = Math.random(); } if (h.y < -.06) h.y = 1.04;
-    cx.save(); cx.translate(h.x * W, h.y * H); cx.rotate(h.g); cx.scale(1, .45 + .4 * Math.sin(h.g * 1.7)); cx.globalAlpha = .5; cx.fillStyle = h.c;
-    cx.beginPath(); cx.moveTo(0, -h.s); cx.bezierCurveTo(h.s, -h.s, h.s, h.s, 0, h.s); cx.bezierCurveTo(-h.s, h.s, -h.s * .7, -h.s * .6, 0, -h.s); cx.fill(); cx.restore();
-  }
+    h.y += (h.v + vel * .05 * h.v) / H * dt * 1.5; h.x += Math.sin(ahora * .0005 + h.g) * .0007 * dt; h.f = (h.f + h.vf * dt) % 12;
+    if (h.y > 1.12) { h.y = -.12; h.x = Math.random(); } if (h.y < -.13) h.y = 1.11;
+    const im = h.z === 2 ? petalos.cerca : petalos.nitido; if (!im) continue;
+    // sobre la franja del texto se desvanecen, para que se lea limpio
+    const borde = conTexto ? mez(.13, 1, suave(lim((Math.abs(h.x - .5) - .3) / .14))) : 1, L = im.height / 2;
+    cx.save(); cx.translate(h.x * W, h.y * H); cx.rotate(h.g + ahora * .0001 * h.v); cx.globalAlpha = (h.z === 2 ? .55 : .9) * borde;
+    cx.drawImage(im, Math.floor(h.f) * L, h.p * L, L, L, -h.s / 2, -h.s / 2, h.s, h.s); cx.restore(); }
   requestAnimationFrame(cuadro);
 }
 
@@ -150,7 +153,7 @@ $('#puerta').addEventListener('submit', async e => {
   pon('cupos', invitado.c ? (invitado.c === 1 ? '1 cupo' : `${invitado.c} cupos`) : '');
   cel.blur(); fase = 'flor'; document.body.classList.add('floreciendo'); sonar(true);
   await espera(quieto ? 50 : 1500);
-  $('main').inert = false; document.body.classList.remove('cerrada'); scrollTo(0, 0); medir(); fase = 'dentro'; document.body.classList.add('abierta');
+  $('main').inert = false; document.body.classList.remove('cerrada'); scrollTo(0, 0); medir(); fase = 'dentro'; document.body.classList.add('abierta'); $('h1').focus({ preventScroll: true });
 });
 history.scrollRestoration = 'manual';
 
@@ -187,8 +190,9 @@ $('#agenda').onclick = () => { const u = d => d.toISOString().replace(/[-:]|\.\d
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/calendar' })); a.download = 'quince.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
 $$('.elige button').forEach(b => b.onclick = () => { const si = b.dataset.r === 'si';
   const t = `Hola, soy ${invitado.n}. ${si ? 'Sí, ahí estaré' : 'No podré ir'} a los quince de ${D.nombre.join(' ')}.`;
-  open(`https://wa.me/${D.whatsapp}?text=${encodeURIComponent(t)}`, '_blank', 'noopener');
-  $('#r-msg').textContent = 'WhatsApp quedó abierto con tu respuesta. Envíala para que quede confirmada.'; });
+  const url = `https://wa.me/${D.whatsapp}?text=${encodeURIComponent(t)}`; open(url, '_blank', 'noopener');
+  const l = document.createElement('a'); l.href = url; l.target = '_blank'; l.rel = 'noopener'; l.textContent = 'toca aquí';
+  $('#r-msg').replaceChildren('En WhatsApp, toca Enviar para confirmar. Si no se abrió, ', l, '.'); });
 
 medir(); requestAnimationFrame(cuadro);
 })();

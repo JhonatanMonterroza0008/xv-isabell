@@ -8,10 +8,12 @@
 <title>Mis XV · Isabell Sophia</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Imperial+Script&family=Marcellus&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="estilos.css">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Imperial+Script&family=Marcellus&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="icon" href="img/rosa_mini.webp" type="image/webp"><link rel="preload" as="image" href="img/tela-clara.webp"><link rel="preload" as="image" href="img/rosa_00.webp">
+<link rel="stylesheet" href="estilos.css?v=3">
 </head>
 <body class="cerrada">
+<div class="fondo claro" aria-hidden="true"></div><div class="fondo vino" aria-hidden="true"></div>
 <canvas id="lienzo" aria-hidden="true"></canvas>
 
 <form id="puerta" novalidate>
@@ -20,17 +22,18 @@
     <label for="cel">Escribe tu celular y mira cómo florece</label>
     <input id="cel" type="tel" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="300 000 0000" aria-describedby="p-msg">
     <button type="submit">Entrar</button>
+    <p class="aviso">Se abre con música</p>
     <p id="p-msg" role="alert"></p>
   </div>
 </form>
 
 <div id="tallo" aria-hidden="true"><i></i><b></b></div>
-<button id="mini" type="button" aria-label="Pausar o reanudar la música" aria-pressed="false"><span class="vinilo"><img alt=""></span></button>
+<button id="mini" type="button" aria-label="Pausar o reanudar la música" aria-pressed="false"><span class="vinilo"><img src="img/rosa_mini.webp" alt=""></span></button>
 
 <main inert>
   <section id="portada"><div class="fijo">
     <p class="xv">Mis quince</p>
-    <h1><span class="n1"></span><span class="n2"></span></h1>
+    <h1 tabindex="-1"><span class="n1"></span><span class="n2"></span></h1>
     <p class="dia" data-t="fechaCorta"></p>
     <p class="baja">Desliza</p>
   </div></section>
@@ -49,7 +52,7 @@
   </div></section>
 
   <section id="fiesta"><div class="fijo"><div class="pase">
-    <div class="cara tapa"><img alt="" class="rosa-img"><p class="firma" data-t="nombre"></p></div>
+    <div class="cara tapa"><img src="img/rosa_media.webp" alt="" class="rosa-img"><p class="firma" data-t="nombre"></p></div>
     <div class="cara dentro">
       <p class="grande" data-t="diaNum"></p><p class="mes" data-t="mes"></p>
       <p class="hora" data-t="hora"></p>
@@ -60,7 +63,7 @@
   </div></div></section>
 
   <section id="disco"><div class="fijo">
-    <button id="toca" type="button" aria-label="Poner o pausar la música"><span class="vinilo"><img alt=""></span><span class="brazo"></span></button>
+    <button id="toca" type="button" aria-label="Poner o pausar la música"><span class="vinilo"><img src="img/rosa_mini.webp" alt=""></span><span class="brazo"></span><span class="eje"></span></button>
     <h2>Que suene nuestro vals</h2><p>Toca el disco para ponerlo o pausarlo.</p>
   </div></section>
 
@@ -85,8 +88,8 @@
 
   <footer id="final"><p class="firma" data-t="nombre"></p><p data-t="fechaCorta"></p></footer>
 </main>
-<script src="datos.js"></script>
-<script src="invitados.js"></script>
-<script src="app.js"></script>
+<script src="datos.js?v=3"></script>
+<script src="invitados.js?v=3"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
