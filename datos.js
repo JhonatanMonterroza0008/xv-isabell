@@ -13,6 +13,6 @@ window.DATOS = {
   vestimenta: 'Formal',
   reservados: 'Los tonos rojos son solo de la quinceañera. Por favor, no los uses.',
   regalo: 'Tu presencia es mi mejor regalo. Si quieres darme un detalle, habrá lluvia de sobres.',
-  musica: 'perfect.mp3',    // archivo en esta carpeta
+  musica: 'stand-by-me.mp3', // archivo en esta carpeta
   base: { url: 'https://jaemajzyvnrpwjgkvhtu.supabase.co', clave: 'sb_publishable_9bVPZiyA0R_1emIDUMBuYg_1hnkVhZW' }  // Supabase: url y clave publicable (nunca service_role)
 };
