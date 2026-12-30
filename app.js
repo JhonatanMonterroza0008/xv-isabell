@@ -174,17 +174,29 @@ function marcar(y) {
   irA.forEach(b => b.dataset.ir === id ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
 }
 
-/* ---------- Entrada: los datos de cada invitado van cifrados con su celular ---------- */
-const hex = h => Uint8Array.from(h.match(/../g), b => parseInt(b, 16)), txt = new TextEncoder();
-async function buscar(tel) {
-  const L = window.INVITADOS, base = await crypto.subtle.importKey('raw', txt.encode(tel), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: hex(L.sal), iterations: L.vueltas }, base, 256);
-  const llave = await crypto.subtle.importKey('raw', bits, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  const mac = async m => new Uint8Array(await crypto.subtle.sign('HMAC', llave, txt.encode(m)));
-  const id = [...await mac('id')].map(b => b.toString(16).padStart(2, '0')).join(''), dato = L.lista[id];
-  if (!dato) return null;
-  const c = hex(dato); for (let i = 0; i < c.length; i += 32) { const s = await mac('k' + i / 32); for (let j = i; j < Math.min(i + 32, c.length); j++) c[j] ^= s[j - i]; }
-  return JSON.parse(new TextDecoder().decode(c));
+/* ---------- Base de invitados (Supabase): si no contesta en 12 s, se da por caída ---------- */
+const B = D.base || {}, hayBase = !!(B.url && B.clave);
+async function rpc(nombre, datos) {
+  const corte = new AbortController(), t = setTimeout(() => corte.abort(), 12000);
+  try {
+    const r = await fetch(`${B.url.replace(/\/+$/, '')}/rest/v1/rpc/${nombre}`, { method: 'POST', cache: 'no-store', signal: corte.signal, headers: { apikey: B.clave, 'Content-Type': 'application/json' }, body: JSON.stringify(datos) });
+    const j = await r.json().catch(() => null);
+    if (r.status === 429 || j?.message === 'espera') throw Error('espera');
+    if (!r.ok || typeof j?.ok !== 'boolean') throw Error('base ' + r.status);
+    return j;
+  } finally { clearTimeout(t); }
+}
+
+/* ---------- Entrada: la lista está en la base; aquí no hay datos de nadie ---------- */
+const AVISOS = { noesta: 'Ese número no está en la lista. Revísalo o pregúntale a quien te invitó.',
+  espera: 'Hubo muchos intentos. Espera un momento y vuelve a tocar Entrar.',
+  sinred: 'No pudimos comprobar tu número. Revísalo, mira tu internet e intenta otra vez.',
+  abrir: 'No se pudo abrir. Recarga la página e intenta otra vez.' };
+async function identificar(tel) {
+  if (!hayBase) throw Error('abrir');
+  let r; try { r = await rpc('entrar', { p_celular: tel }); } catch (e) { console.warn(e); throw Error(e.message === 'espera' ? 'espera' : 'sinred'); }
+  if (!r.ok) throw Error('noesta');
+  return { n: r.nombre, c: r.cupos, va: r.va, avisar: r.avisar };
 }
 const cel = $('#cel'), msg = $('#p-msg');
 const limpio = v => { let d = v.replace(/\D/g, ''); if (d.length > 10 && d.startsWith('57')) d = d.slice(2); return d.slice(0, 10); };
@@ -194,10 +206,11 @@ $('#puerta').addEventListener('submit', async e => {
   e.preventDefault(); if (fase !== 'puerta') return;
   const d = limpio(cel.value), b = $('#puerta button');
   if (d.length !== 10) { msg.textContent = 'Faltan números: son 10 dígitos.'; cel.focus(); return; }
-  despertar(); b.disabled = true; b.textContent = 'Buscando tu nombre…';
-  try { invitado = await buscar(d); } catch (err) { console.error(err); msg.textContent = 'No se pudo abrir. Recarga la página e intenta otra vez.'; }
+  despertar(); b.disabled = true; b.textContent = 'Buscando tu nombre…'; msg.textContent = '';
+  try { invitado = { ...await identificar(d), tel: d }; } catch (err) { msg.textContent = AVISOS[err.message] || AVISOS.abrir; }
   b.disabled = false; b.textContent = 'Entrar';
-  if (!invitado) { msg.textContent ||= 'Ese número no está en la lista. Revísalo o pregúntale a quien te invitó.'; return; }
+  if (!invitado) return;
+  if (invitado.va != null) { marcarRespuesta(invitado.va); agradecer(YA[invitado.va]); }
   pon('invitado', invitado.n); pon('invitadoCorto', invitado.n.split(' ')[0]);
   const n = invitado.c || 1; pon('cuposNum', n); pon('cuposTxt', n === 1 ? 'cupo reservado' : 'cupos reservados');
   cel.blur(); fase = 'flor'; document.body.classList.add('floreciendo'); sonar(true);
@@ -228,11 +241,38 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sue
 $('#agenda').onclick = () => { const u = d => d.toISOString().replace(/[-:]|\.\d{3}/g, ''), n = D.nombre.join(' '), esc = s => s.replace(/[\\;,]/g, '\\$&');
   const t = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//XV//ES', 'BEGIN:VEVENT', 'UID:quince-' + D.fecha, 'DTSTAMP:' + u(new Date()), 'DTSTART:' + u(cuando), 'DTEND:' + u(new Date(+cuando + D.duracionHoras * 36e5)), 'SUMMARY:' + esc('Quince años de ' + n), 'LOCATION:' + esc([D.lugar, D.direccion].filter(Boolean).join(', ')), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/calendar' })); a.download = 'quince.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
-$$('.elige button').forEach(b => b.onclick = () => { const si = b.dataset.r === 'si';
-  const t = `Hola, soy ${invitado.n}. ${si ? 'Sí, ahí estaré' : 'No podré ir'} a los quince de ${D.nombre.join(' ')}.`;
-  const url = `https://wa.me/${D.whatsapp}?text=${encodeURIComponent(t)}`; open(url, '_blank', 'noopener');
-  const l = document.createElement('a'); l.href = url; l.target = '_blank'; l.rel = 'noopener'; l.textContent = 'toca aquí';
-  $('#r-msg').replaceChildren('En WhatsApp, toca Enviar para confirmar. Si no se abrió, ', l, '.'); });
+const YA = { true: 'Ya nos dijiste que sí asistirás. Si algo cambia, toca la otra opción.',
+  false: 'Ya nos dijiste que no podrás ir. Si cambias de idea, toca «Asistiré».' };
+const HECHO = { true: 'Quedó guardado: ahí estarás. Te esperamos con mucho cariño.',
+  false: 'Quedó guardado: no podrás ir. Te vamos a extrañar mucho.' };
+const elige = $('.elige'), rmsg = $('#r-msg'), opciones = $$('.elige button'); let guardando = false;
+const boton = si => opciones.find(b => b.dataset.r === (si ? 'si' : 'no'));
+// marca solo lo que la base confirmó
+function marcarRespuesta(va) { elige.classList.add('dada'); opciones.forEach(b => b.setAttribute('aria-pressed', b === boton(va))); }
+// tarjeta de gracias: solo cuando la base confirmó; el WhatsApp es un aviso aparte y lo envía el invitado
+function agradecer(texto) {
+  const c = invitado.avisar, a = $('#avisar'); $('#gracias').classList.add('lista'); rmsg.textContent = texto; a.hidden = !c; if (!c) return;
+  a.textContent = `Avisarle a ${c.nombre} por WhatsApp`;
+  a.href = `https://wa.me/57${c.celular}?text=` + encodeURIComponent(`Hola, ${c.nombre}. Soy ${invitado.n}. ${invitado.va ? 'Sí asistiré' : 'No podré asistir'} a los quince de ${[].concat(D.nombre).join(" ")}.`);
+}
+function fallo(texto, si) { const b = document.createElement('button'); b.type = 'button'; b.className = 'enlace'; b.textContent = 'Reintentar';
+  b.onclick = () => { boton(si).focus({ preventScroll: true }); responder(si); }; rmsg.replaceChildren(texto, b); }
+async function responder(si) {
+  if (guardando) return;
+  if (!hayBase) { rmsg.textContent = 'La confirmación aún no está disponible. Tu respuesta no se guardó.'; return; }
+  $('#gracias').classList.remove('lista'); $('#avisar').hidden = true;
+  guardando = true; opciones.forEach(b => b.setAttribute('aria-disabled', 'true')); rmsg.textContent = 'Guardando…';
+  try {
+    const r = await rpc('responder', { p_celular: invitado.tel, p_va: si });
+    if (r.ok) { invitado.va = r.va; marcarRespuesta(r.va); agradecer(HECHO[r.va]); }
+    else rmsg.textContent = 'No se guardó: tu número no aparece en las confirmaciones. Avísale a quien te invitó.';
+  } catch (e) { console.warn(e);
+    // sin respuesta no se sabe qué quedó guardado: no se marca ninguna
+    if (e.message !== 'espera') { invitado.va = null; elige.classList.remove('dada'); opciones.forEach(b => b.setAttribute('aria-pressed', 'false')); }
+    fallo(e.message === 'espera' ? 'Aún no se guardó: hubo muchos intentos. Espera un momento.' : 'No pudimos confirmar que se guardara. Revisa tu internet.', si); }
+  guardando = false; opciones.forEach(b => b.removeAttribute('aria-disabled'));
+}
+opciones.forEach(b => b.onclick = () => responder(b.dataset.r === 'si'));
 
 medir(); requestAnimationFrame(cuadro);
 })();

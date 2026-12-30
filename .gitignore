@@ -1,3 +1,7 @@
 # La lista con los celulares se queda en el PC
 invitados.csv
 .claude/
+privado/
+*.csv
+*.xlsx
+semilla*.sql

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#E3C3BC">
+<meta name="apple-mobile-web-app-title" content="Los quince">
+<title>Invitados a los quince</title>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Imperial+Script&family=Marcellus&display=swap" rel="stylesheet">
+<link rel="icon" href="img/rosa_mini.webp" type="image/webp">
+<link rel="stylesheet" href="panel.css?v=1">
+</head>
+<body>
+<noscript><p class="suelto">Esta página necesita JavaScript. Pídele ayuda a Jhonatan.</p></noscript>
+
+<main id="mensaje" hidden>
+  <img src="img/rosa_04.webp" alt="" width="800" height="800">
+  <h1 id="m-titulo" tabindex="-1"></h1>
+  <p id="m-texto"></p>
+</main>
+
+<div id="panel" hidden>
+  <div class="lado">
+    <header class="cabeza">
+      <div class="titulo">
+        <h1>Los quince de <span id="nombre" class="firma"></span></h1>
+        <p id="fecha"></p>
+        <p id="faltan"></p>
+      </div>
+      <div class="rosa">
+        <canvas id="rosa" width="520" height="520" aria-hidden="true"></canvas>
+        <p id="respondieron"></p>
+      </div>
+    </header>
+    <div class="accion">
+      <button id="agregar" class="boton principal" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Agregar invitado</button>
+    </div>
+  </div>
+
+  <main class="hoja">
+    <section aria-labelledby="t-resumen">
+      <h2 id="t-resumen" class="oculto">Cómo va la lista</h2>
+      <div class="tablero" id="tablero">
+        <button type="button" class="pieza van" data-ver="van" aria-pressed="false">
+          <b id="n-van" class="num"></b>
+          <span class="que">Sí van<small id="p-van"></small></span>
+          <span class="ver"></span>
+        </button>
+        <button type="button" class="pieza faltan" data-ver="faltan" aria-pressed="false">
+          <b id="n-faltan" class="num"></b>
+          <span class="que">Faltan<small>por responder</small></span>
+          <span class="ver"></span>
+        </button>
+        <button type="button" class="pieza no" data-ver="no" aria-pressed="false">
+          <b id="n-no" class="num"></b>
+          <span class="que">No van<small>avisaron que no</small></span>
+          <span class="ver"></span>
+        </button>
+        <button type="button" class="pieza todos" data-ver="todos" aria-pressed="true">
+          <span class="que"><b id="n-todos"></b><small id="p-todos"></small></span>
+          <span class="ver"></span>
+        </button>
+      </div>
+      <p id="estado"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="estado-icono"/></svg><span id="estado-texto" role="status"></span></p>
+    </section>
+
+    <section id="gente" aria-labelledby="lista-titulo">
+      <div class="titulo-lista">
+        <h2 id="lista-titulo" tabindex="-1">Todos los invitados</h2>
+        <button id="ver-todos" class="enlace" type="button" hidden>Ver a todos</button>
+      </div>
+      <div id="buscador" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 4a6.500 6.500 0 1 0 0 13a6.500 6.500 0 1 0 0-13M15.500 15.500L20.500 20.500"/></svg>
+        <input id="buscar" type="search" aria-label="Buscar por nombre" placeholder="Buscar por nombre" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search">
+      </div>
+      <ul id="lista"></ul>
+      <div id="espera" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div id="vacio" hidden><p id="vacio-texto"></p><button id="reintentar" class="boton" type="button" hidden>Intentar otra vez</button></div>
+    </section>
+  </main>
+</div>
+
+<div id="aviso" role="status" aria-live="polite" aria-atomic="true"></div>
+
+<!-- Ficha de una persona -->
+<dialog id="dlg-ficha" class="pantalla" aria-labelledby="p-nombre">
+  <div class="barra"><button id="p-volver" class="volver" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500L8 12l6.500 6.500"/></svg>Volver</button></div>
+  <div class="cuerpo ficha">
+    <div class="ficha-quien">
+      <span id="p-foto" class="foto grande" aria-hidden="true"></span>
+      <div>
+        <h2 id="p-nombre" tabindex="-1"></h2>
+        <p id="p-estado" class="estado"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><span></span></p>
+        <p id="p-cuando"></p>
+      </div>
+    </div>
+    <dl class="datos"><div><dt>Celular</dt><dd id="p-celular"></dd></div><div><dt>Invitación para</dt><dd id="p-personas"></dd></div></dl>
+    <div class="ficha-botones">
+      <a id="p-whatsapp" class="boton principal" target="_blank" rel="noopener noreferrer" aria-describedby="p-ayuda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.300-4.200A8.200 8.200 0 1 1 8.400 18.800zM9 8.800c0 3.400 2.800 6.200 6.200 6.200l.8-1.900-2.100-1-1 .9a5.500 5.500 0 0 1-2-2l.9-1-1-2.100z"/></svg>Mandarle la invitación</a>
+      <p id="p-ayuda" class="ayuda">Se abre WhatsApp con el mensaje listo. Tú decides si lo envías.</p>
+      <a id="p-llamar" class="boton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l1.700 4.500-2.200 1.600a12 12 0 0 0 5.400 5.400l1.600-2.200L20 15v4a1.500 1.500 0 0 1-1.600 1.500A15.500 15.500 0 0 1 3.500 5.600 1.500 1.500 0 0 1 5 4z"/></svg>Llamar</a>
+      <button id="p-cambiar" class="boton" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l.9-4L16 4.900a1.500 1.500 0 0 1 2.100 0l1 1a1.500 1.500 0 0 1 0 2.100L8 19.100zM13.500 7.400l3.100 3.100"/></svg>Cambiar datos</button>
+    </div>
+    <button id="p-quitar" class="enlace" type="button">Quitar de la lista</button>
+  </div>
+</dialog>
+
+<!-- Agregar o cambiar -->
+<dialog id="dlg-form" class="pantalla" aria-labelledby="f-titulo">
+  <form id="form" novalidate>
+    <div class="barra"><button id="f-volver" class="volver" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500L8 12l6.500 6.500"/></svg>Volver</button></div>
+    <div class="cuerpo">
+      <h2 id="f-titulo" tabindex="-1"></h2>
+
+      <div class="campo campo-nombre">
+        <label for="f-nombre">Nombre</label>
+        <input id="f-nombre" type="text" maxlength="80" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" aria-describedby="e-nombre">
+        <p id="e-nombre" class="error" role="alert"></p>
+      </div>
+
+      <div class="campo campo-celular">
+        <label for="f-celular">Celular</label>
+        <input id="f-celular" type="tel" inputmode="tel" maxlength="40" autocomplete="off" placeholder="300 123 4567" aria-describedby="e-celular">
+        <p id="e-celular" class="error" role="alert"></p>
+      </div>
+
+      <fieldset class="campo campo-personas" aria-describedby="a-personas e-cupos">
+        <legend>¿Para cuántas personas es la invitación?</legend>
+        <div class="pasos">
+          <button id="f-menos" type="button" aria-label="Una persona menos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <output id="f-cupos" aria-live="polite">1</output>
+          <button id="f-mas" type="button" aria-label="Una persona más"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        </div>
+        <p id="a-personas" class="ayuda">Cuenta también al invitado.</p>
+        <p id="e-cupos" class="error" role="alert"></p>
+      </fieldset>
+
+      <fieldset class="campo campo-foto">
+        <legend>Foto <span>(si quieres)</span></legend>
+        <div class="foto-fila">
+          <span id="f-foto" class="foto grande" aria-hidden="true"></span>
+          <div class="foto-botones">
+            <button id="f-tomar" class="boton" type="button">Tomar foto</button>
+            <button id="f-escoger" class="boton" type="button">Escoger foto</button>
+            <button id="f-sinfoto" class="enlace" type="button" hidden>Quitar foto</button>
+          </div>
+        </div>
+        <p id="e-foto" class="error" role="alert"></p>
+        <input id="f-camara" type="file" accept="image/*" capture="environment" hidden>
+        <input id="f-archivo" type="file" accept="image/*" hidden>
+      </fieldset>
+    </div>
+    <div class="pie">
+      <p id="f-error" class="error" role="alert"></p>
+      <button id="f-guardar" class="boton principal" type="submit">Guardar</button>
+    </div>
+  </form>
+
+  <div id="f-fallo" class="cuerpo fallo" hidden>
+    <span id="x-foto" class="foto grande" aria-hidden="true"></span>
+    <h2 id="x-titulo" tabindex="-1"></h2>
+    <p id="x-texto" role="alert"></p>
+    <button id="x-otra" class="boton principal" type="button">Intentar con la foto otra vez</button>
+    <button id="x-dejar" class="boton" type="button">Seguir sin la foto</button>
+  </div>
+</dialog>
+
+<!-- Preguntas -->
+<dialog id="dlg-quitar" class="pregunta" role="alertdialog" aria-labelledby="q-titulo" aria-describedby="q-texto">
+  <h2 id="q-titulo"></h2>
+  <p id="q-texto">Se borran también su respuesta y su foto. Después no se puede recuperar.</p>
+  <p id="q-error" class="error" role="alert"></p>
+  <button id="q-no" class="boton principal" type="button">No, no quitar</button>
+  <button id="q-si" class="boton peligro" type="button">Sí, quitar</button>
+</dialog>
+
+<dialog id="dlg-salir" class="pregunta" role="alertdialog" aria-labelledby="s-titulo" aria-describedby="s-texto">
+  <h2 id="s-titulo">Todavía no has guardado</h2>
+  <p id="s-texto">Si sales ahora, se pierde lo que escribiste.</p>
+  <button id="s-seguir" class="boton principal" type="button">Seguir escribiendo</button>
+  <button id="s-salir" class="boton peligro" type="button">Salir sin guardar</button>
+</dialog>
+
+<script src="datos.js?v=9"></script>
+<script src="panel.js?v=1"></script>
+</body>
+</html>
