@@ -9,7 +9,7 @@ window.DATOS = {
   direccion: 'Cra. 45 # 85 – 22, Barranquilla',
   mapa: 'https://www.google.com/maps/search/?api=1&query=La%20Magnifica%20gastro%20bar%2C%20Cra.%2045%20%2385-22%2C%20Barranquilla',
   waze: 'https://waze.com/ul?ll=11.0016155,-74.8215048&navigate=yes',
-  carta: 'Hoy dejo de ser la niña que soñaba con este día para empezar a vivirlo. Gracias a quienes me han visto crecer, pétalo a pétalo. Quiero que estén conmigo cuando florezca.',
+  carta: 'Hoy celebro mis 15 años, una etapa muy especial en mi vida, y quiero compartirla contigo, porque tu presencia hará de esta noche un recuerdo inolvidable.',
   vestimenta: 'Formal',
   reservados: 'Los tonos rojos son solo de la quinceañera. Por favor, no los uses.',
   regalo: 'Tu presencia es mi mejor regalo. Si quieres darme un detalle, habrá lluvia de sobres.',
