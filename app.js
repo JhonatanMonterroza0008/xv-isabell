@@ -58,41 +58,46 @@ for (let i = 0; i < 13; i++) { const e = document.createElement('img'); e.classN
   const v = { w: 96 + (i * 37) % 70 + 'px', x: (i * 41) % 96 - 10 + '%', v: 1.1 + (i * 7 % 10) / 9, o: -((i * 3) % 10) / 12, r: ((i * 53) % 120 - 60) + 'deg' };
   for (const k in v) e.style.setProperty('--' + k, v[k]); $('.lluvia').append(e); }
 
-/* ---------- La escalera: 64 imágenes 3D que avanzan con el scroll ----------
-   Solo se tienen abiertas las cercanas (y una de cada 16), para no llenar la memoria del celular. */
-const NE = 64, ec = $('#escalera'), ex = ec.getContext('2d'); let esc = null, paso = 0, vistoE = '', claroE = -1;
-const ahorro = !!(navigator.connection && navigator.connection.saveData);
+/* ---------- La escalera: 190 imágenes 3D que avanzan con el scroll ----------
+   Solo se tienen abiertas las cercanas (y una de cada 48), para no llenar la memoria del celular. */
+const NE = 190, ec = $('#escalera'), ex = ec.getContext('2d'); let esc = null, paso = 0, vistoE = '', claroE = -1;
+const red = navigator.connection || {}, salto = red.saveData ? 12 : /2g|3g/.test(red.effectiveType) ? 3 : 1;   // con pocos datos o red lenta se bajan menos imágenes
 function peldanos(tipo) {
   const o = { tipo, datos: new Array(NE).fill(null), fotos: new Array(NE).fill(null), abriendo: new Set() };
-  const cola = [...Array(NE).keys()].filter(i => quieto ? i === 12 || i === NE - 1 : !ahorro || i % 4 === 0 || i === NE - 1);
-  const nivel = i => i === 0 || i === NE - 1 ? 0 : i % 8 === 0 ? 1 : i % 4 === 0 ? 2 : i % 2 === 0 ? 3 : 4; cola.sort((a, b) => nivel(a) - nivel(b) || a - b);
-  const otra = new Set(), url = i => `img/escalera/${tipo}_${String(i).padStart(2, '0')}.webp`;
+  const cola = [...Array(NE).keys()].filter(i => quieto ? i === 36 || i === NE - 1 : i % salto === 0 || i === NE - 1);
+  const nivel = i => i === 0 || i === NE - 1 ? 0 : i % 24 === 0 ? 1 : i % 12 === 0 ? 2 : i % 6 === 0 ? 3 : i % 3 === 0 ? 4 : 5; cola.sort((a, b) => nivel(a) - nivel(b) || a - b);
+  const otra = new Set(), url = i => `img/escalera/${tipo}_${String(i).padStart(3, '0')}.webp`;
   const uno = async i => { try { const r = await fetch(url(i)); if (!r.ok) throw 0; o.datos[i] = await r.blob(); } catch { o.datos[i] = await cargar(url(i)); }
     if (!o.datos[i] && !otra.has(i)) { otra.add(i); await espera(1500); cola.push(i); } };
   const fila = async () => { while (cola.length && esc === o) await uno(cola.shift()); };
-  o.bajar = () => Promise.all([fila(), fila(), fila(), fila()]);
+  o.bajar = () => Promise.all([...Array(6)].map(fila));
   return o;
 }
-const fija = i => i % 16 === 0 || i === NE - 1 || quieto;
-function abrirCerca(o, c) {
-  for (const i of [...Array(NE).keys()].sort((a, b) => Math.abs(a - c) - Math.abs(b - c))) { const cerca = Math.abs(i - c) <= 6;
-    if (o.fotos[i] && !fija(i) && Math.abs(i - c) > 8) { o.fotos[i].close && o.fotos[i].close(); o.fotos[i] = null; }
-    if (!o.fotos[i] && o.datos[i] && (cerca || fija(i)) && !o.abriendo.has(i) && o.abriendo.size < 4) {
-      o.abriendo.add(i); (window.createImageBitmap ? createImageBitmap(o.datos[i]) : Promise.reject()).catch(() => { const d = o.datos[i]; if (!(d instanceof Blob)) return d; const u = URL.createObjectURL(d); return cargar(u).finally(() => URL.revokeObjectURL(u)); })
-        .then(b => { o.abriendo.delete(i); if (o !== esc) { b && b.close && b.close(); return; } if (!b) { o.datos[i] = null; return; } o.fotos[i] = b; vistoE = ''; }); } }
+const fija = i => i % 48 === 0 || i === NE - 1 || quieto;
+function abrirCerca(o, c, baja) {
+  const ade = baja ? 10 : 3, atr = baja ? 3 : 10, abrir = i => {
+    if (i < 0 || i >= NE || o.fotos[i] || !o.datos[i] || o.abriendo.has(i) || o.abriendo.size > 4) return;
+    o.abriendo.add(i); (window.createImageBitmap ? createImageBitmap(o.datos[i]) : Promise.reject()).catch(() => { const d = o.datos[i]; if (!(d instanceof Blob)) return d; const u = URL.createObjectURL(d); return cargar(u).finally(() => URL.revokeObjectURL(u)); })
+      .then(b => { o.abriendo.delete(i); if (o !== esc) { b && b.close && b.close(); return; } if (!b) { o.datos[i] = null; return; } o.fotos[i] = b; vistoE = ''; }); };
+  for (let i = 0; i < NE; i++) if (o.fotos[i] && !fija(i) && (i > c + ade + 2 || i < c - atr - 2)) { o.fotos[i].close && o.fotos[i].close(); o.fotos[i] = null; }
+  for (let d = 0; d <= 10; d++) { if (d <= ade) abrir(c + d); if (d <= atr) abrir(c - d); }
+  for (let i = 0; i < NE; i++) if (fija(i)) abrir(i);
 }
 const cercaE = i => { for (let d = 0; d < NE; d++) { if (esc.fotos[i - d]) return esc.fotos[i - d]; if (esc.fotos[i + d]) return esc.fotos[i + d]; } return null; };
+ec.addEventListener('contextrestored', () => { vistoE = ''; });   // si el celular borra el lienzo por memoria, se vuelve a pintar
 function bajarEscalera(y, k) {
   const t2 = topes[1].y, p = avance('carta', y), q = avance('corazon', y);
   const a = lim((y - (t2 - VH * .5)) / (VH * .25)) * (1 - lim((q - .3) / .08));
   if (a !== claroE) { claroE = a; ec.style.opacity = a.toFixed(3); ec.style.visibility = a ? 'visible' : 'hidden'; }
-  const meta = quieto ? (p > .78 ? NE - 1 : 12) : Math.round(lim(p / .94) * (NE - 1));
-  paso = quieto || Math.abs(meta - paso) < .04 ? meta : mez(paso, meta, k);
+  const meta = quieto ? (p > .78 ? NE - 1 : 36) : lim(p / .94) * (NE - 1);
+  const falta = meta - paso; paso = quieto ? meta : mez(paso, meta, k);
   if (y < t2 - VH * 1.6 || q > .5) { esc.fotos.forEach((f, j) => { if (f) { f.close && f.close(); esc.fotos[j] = null; } }); return; }
-  abrirCerca(esc, Math.round(paso)); if (!a) return;
-  // una sola imagen a la vez: mezclar dos dejaba los faroles dobles
-  const i = Math.round(paso); if (vistoE === i) return; const im = cercaE(i); if (!im) return; vistoE = i;
-  const w = ec.width, h = ec.height, z = Math.max(w / im.width, h / im.height); ex.drawImage(im, (w - im.width * z) / 2, (h - im.height * z) / 2, im.width * z, im.height * z);
+  abrirCerca(esc, Math.round(paso), falta >= 0); if (!a) return;
+  // en movimiento se funden dos imágenes vecinas; al detenerse queda una sola, nítida
+  let i = Math.floor(paso), f = Math.abs(falta) < .15 ? Math.round(paso - i) : Math.round((paso - i) * 8) / 8; if (f === 1) { i++; f = 0; }
+  const im = esc.fotos[i] || cercaE(i), im2 = f && esc.fotos[i] && esc.fotos[i + 1], v = i + '/' + (im2 ? f : 0); if (vistoE === v || !im) return; vistoE = v;
+  const w = ec.width, h = ec.height, pinta = (m, a) => { const z = Math.max(w / m.width, h / m.height); ex.globalAlpha = a; ex.drawImage(m, (w - m.width * z) / 2, (h - m.height * z) / 2, m.width * z, m.height * z); };
+  pinta(im, 1); if (im2) pinta(im2, f);
   if (quieto && ec.animate) ec.animate([{ opacity: .2 }, { opacity: a }], 300);
 }
 
@@ -113,6 +118,8 @@ function medir() {
   const qe = Math.min(q, 1.7), ew = Math.round(W * qe), eh = Math.round(H * qe); if (ec.width !== ew || ec.height !== eh) { ec.width = ew; ec.height = eh; vistoE = ''; }
   const tipo = fase === 'puerta' && esc ? esc.tipo : W / H > .85 ? 'h' : 'v'; if (!esc || esc.tipo !== tipo) { const v = esc; esc = peldanos(tipo); vistoE = ''; if (v) { v.fotos.forEach(f => f && f.close && f.close()); esc.bajar(); } }
   topes = secs.map(s => ({ s, id: s.id, y: s.offsetTop, h: s.offsetHeight })); alto = document.documentElement.scrollHeight - innerHeight;
+  // si giran el celular a mitad de la bajada, sigue hacia el punto nuevo
+  if (escena3d && !TRAMOS.some(([id, p]) => Math.abs(punto(id, p) - destino) < 3)) { const s = escena3d; viaje++; escena3d = 0; destino = null; if (!tramo(s) && s > 0) scrollTo(0, punto('corazon', .95)); }
   if (fase === 'puerta') { // espacio libre entre el nombre y el formulario
     const a = $('.p-arriba').getBoundingClientRect(), b = $('.p-abajo').getBoundingClientRect(), lado = b.left > a.right;
     hueco = lado ? { x: (a.right + b.left) / 2, y: VH / 2, R: Math.min((b.left - a.right) / 2, VH * .42) } : { x: W / 2, y: (a.bottom + b.top) / 2, R: Math.min((b.top - a.bottom) / 2 * .9, W * .42) }; }
@@ -188,14 +195,15 @@ function cuadro(ahora) {
 
 /* ---------- Barra de botones: lleva a cada parte, en el punto donde ya se ve completa ---------- */
 const irA = $$('#barra button');
-let viaje = 0, destino = null;
-const parar = e => { if (e.target.closest && e.target.closest('#barra, #sigue')) return; viaje++; destino = null; };
-for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, parar, { passive: true });
-addEventListener('touchmove', () => { viaje++; destino = null; }, { passive: true });
+let viaje = 0, destino = null, escena3d = 0;   // escena3d: 1 bajando la escalera, -1 subiendo
+const parar = e => { if (escena3d || e.target.closest && e.target.closest('#barra, #sigue')) return; viaje++; destino = null; };
+for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown', 'touchmove']) addEventListener(e, parar, { passive: true });
 // recorre la página sola; si la persona toca o desliza, se detiene
-const viajar = (a, ms) => new Promise(ok => { const id = ++viaje, de = scrollY, t0 = performance.now(); destino = a;
+const viajar = (a, ms, ritmo = suave, sentido = 0) => new Promise(ok => { const id = ++viaje, de = scrollY, t0 = performance.now(); destino = a; escena3d = sentido;
+  const fin = ok; ok = v => { if (id === viaje) escena3d = 0; fin(v); };
   if (quieto) { scrollTo(0, a); destino = null; return ok(true); }
-  (function paso(t) { if (id !== viaje) return ok(false); const k = lim((t - t0) / ms); scrollTo(0, de + (a - de) * suave(k)); if (k < 1) return requestAnimationFrame(paso); destino = null; ok(true); })(t0); });
+  let van = 0, ant = t0;   // si el celular se pausa (llamada, otra aplicación), sigue donde iba
+  (function paso(t) { if (id !== viaje) return ok(false); van += lim(t - ant, 0, 250); ant = t; const k = lim(van / ms); scrollTo(0, de + (a - de) * ritmo(k)); if (k < 1) return requestAnimationFrame(paso); destino = null; ok(true); })(t0); });
 const punto = (id, p) => { const t = topes.find(o => o.id === id); return Math.round(t.y + (t.h - VH) * p); };
 const enfocar = id => { const h = $('#' + id).querySelector('h1, .dentro h2, h2, .para'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };
 irA.forEach(b => b.addEventListener('click', async () => {
@@ -208,9 +216,46 @@ irA.forEach(b => b.addEventListener('click', async () => {
 const PASOS = [['portada', 0], ['carta', .5], ['corazon', .95], ['honor', 0], ['honor', .95], ['fiesta', .8], ['vestir', .7], ['sobres', .5], ['respuesta', .5]].filter(([id, p]) => !(quieto && id === 'honor' && p));
 const sigue = $('#sigue'); let rotulo = '';
 const proximo = y => PASOS.find(([id, p]) => punto(id, p) > y + VH * .1);
-sigue.addEventListener('click', e => { if (e.detail > 1) return; const n = proximo(destino ?? scrollY); if (!n) return;
-  viajar(punto(...n), n[0] === 'honor' && n[1] ? 3000 : n[0] === 'carta' ? 3000 : n[0] === 'corazon' ? 4600 : 1000).then(ok => { if (!ok) return;
-    if (n[0] === 'respuesta') enfocar(n[0]); else { const s = $('#' + n[0]); $('#voz').textContent = n[0] === 'carta' ? s.querySelector('.para').textContent + '. ' + D.carta : s.querySelector('h1, .dentro h2, h2, .para').textContent; } }); });
+const anunciar = id => { if (id === 'respuesta') return enfocar(id); const s = $('#' + id); $('#voz').textContent = id === 'carta' ? s.querySelector('.para').textContent + '. ' + D.carta : s.querySelector('h1, .dentro h2, h2, .para').textContent; };
+sigue.addEventListener('click', e => { if (e.detail > 1) return; if (enTramo() || escena3d) { tramo(1); return; } const n = proximo(destino ?? scrollY); if (!n) return;
+  viajar(punto(...n), n[0] === 'honor' && n[1] ? 3000 : 1000).then(ok => { if (ok) anunciar(n[0]); }); });
+/* ---------- La bajada va sola y a su ritmo: un gesto la inicia y no se puede acelerar ----------
+   Solo de la portada a la cuenta regresiva; de ahí en adelante el scroll es el normal. */
+const parejo = k => { const e = .16, v = 1 / (1 - e); return k < e ? v * k * k / (2 * e) : k > 1 - e ? 1 - v * (1 - k) * (1 - k) / (2 * e) : v * (k - e / 2); };   // arranca y frena suave, velocidad pareja
+const TRAMOS = [['portada', 0, 0], ['carta', .5, 4200], ['corazon', .95, 5200]];
+const enTramo = (s = 1) => fase === 'dentro' && !quieto && topes.length > 2 && scrollY < punto('corazon', .95) + (s < 0 ? VH * .1 : -3);
+function tramo(s) {
+  if (escena3d === s) return true;
+  const y = Math.max(0, scrollY), m = TRAMOS.map(([id, p]) => punto(id, p)), i = s > 0 ? m.findIndex(v => v > y + 3) : m.slice(0, -1).filter(v => v < y - 3).length - 1;
+  if (i < 0) return false;
+  const a = s > 0 ? i - 1 : i, parte = Math.abs(m[i] - y) / (m[a + 1] - m[a]);
+  viajar(m[i], Math.max(900, TRAMOS[a + 1][2] * parte * (s > 0 ? 1 : .6)), parejo, s).then(ok => { if (ok && s > 0) anunciar(TRAMOS[i][0]); });
+  return true;
+}
+let dedo = null, rueda = 0, frenada = false, llegada = 0;
+addEventListener('touchstart', e => { dedo = e.touches.length === 1 ? { y: e.touches[0].clientY, x: e.touches[0].clientX, hecho: false, dentro: enTramo(-1), min: e.target.closest('#mini, #barra, #sigue') ? 24 : 8 } : null; }, { passive: true });
+addEventListener('touchmove', e => {
+  if (!dedo || !dedo.dentro || e.touches.length > 1 || window.visualViewport && visualViewport.scale > 1.01) return;
+  const d = dedo.y - e.touches[0].clientY; if (d < 0 && scrollY < 4 && !escena3d) return;
+  if (!dedo.hecho && !escena3d && d > 0 && !enTramo() || !e.cancelable) { dedo.dentro = false; return; }
+  e.preventDefault();
+  if (!dedo.hecho && Math.abs(d) > dedo.min && Math.abs(d) > Math.abs(dedo.x - e.touches[0].clientX)) { dedo.hecho = true; tramo(Math.sign(d)); }
+}, { passive: false });
+addEventListener('wheel', e => {
+  if (e.ctrlKey || !e.deltaY) return;
+  const t = performance.now(), seguida = t - rueda < 200; rueda = t; if (escena3d) llegada = t;
+  // el impulso que sobra de un gesto no inicia otro tramo ni pasa de largo
+  if (!escena3d && !(frenada && seguida && t - llegada < 900)) { frenada = false; if (!enTramo(Math.sign(e.deltaY))) return; }
+  if (e.deltaY < 0 && scrollY < 4 && !escena3d) return;
+  e.preventDefault(); if (frenada && !escena3d) return;
+  frenada = true; tramo(Math.sign(e.deltaY));
+}, { passive: false });
+addEventListener('keydown', e => {
+  const s = { ArrowDown: 1, PageDown: 1, End: 1, ' ': e.shiftKey ? -1 : 1, ArrowUp: -1, PageUp: -1, Home: -1 }[e.key];
+  if (!s || e.ctrlKey || e.metaKey || e.altKey || !enTramo(s) && !escena3d || e.key === ' ' && e.target.closest('button, a') || e.target.closest('input, textarea, dialog')) return;
+  if (tramo(s)) e.preventDefault();
+});
+
 function rotular(y) { const n = proximo(y), r = !n ? '' : n[0] === 'honor' && n[1] ? 'Soltar el lazo' : 'Siguiente'; if (r === rotulo) return; rotulo = r;
   sigue.classList.toggle('fin', !r); if (r) sigue.firstElementChild.textContent = r; }
 let parte = '';

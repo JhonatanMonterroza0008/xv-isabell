@@ -243,6 +243,7 @@ LARGO = FIN * RM + .4
 E.view_settings.exposure = .1
 E.render.resolution_x, E.render.resolution_y = ANCHO, ALTO; E.render.image_settings.file_format = 'PNG'
 for n in range(DESDE, HASTA + 1):
+    if os.path.exists(os.path.join(out, 'e_%03d.png' % n)): continue   # permite seguir un render a medias
     t = n / (TOTAL - 1); s = t * LARGO; ojo = en(s) + Vector((0, 0, 1.58))
     k = lim((t - .72) / .28); k = k * k * (3 - 2 * k); mira = (en(s + 2.45) + Vector((0, 0, .9))).lerp(base(FONDO, 0, 1.42), k)
     cam.location = ojo; cam.rotation_euler = (mira - ojo).to_track_quat('-Z', 'Y').to_euler()
