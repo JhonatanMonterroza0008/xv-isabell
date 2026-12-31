@@ -38,6 +38,7 @@ const cargar = u => new Promise(ok => { const i = new Image(); i.onload = () => 
   const fila = async () => { while (orden.length) await uno(orden.shift()); };
   await Promise.all([fila(), fila(), fila(), fila()]);
   if (!quieto) await Promise.all([0, NL - 1].map(async i => { lazos[i] = await cargar(`img/lazo_${String(i).padStart(2, '0')}.webp`); lazoVisto = null; }));
+  esc.bajar();
   grande = await cargar('img/rosa_grande.webp');
   if (quieto) return;
   // el lazo del pase de honor: primero uno de cada cuatro cuadros, luego los demás
@@ -57,6 +58,44 @@ for (let i = 0; i < 13; i++) { const e = document.createElement('img'); e.classN
   const v = { w: 96 + (i * 37) % 70 + 'px', x: (i * 41) % 96 - 10 + '%', v: 1.1 + (i * 7 % 10) / 9, o: -((i * 3) % 10) / 12, r: ((i * 53) % 120 - 60) + 'deg' };
   for (const k in v) e.style.setProperty('--' + k, v[k]); $('.lluvia').append(e); }
 
+/* ---------- La escalera: 64 imágenes 3D que avanzan con el scroll ----------
+   Solo se tienen abiertas las cercanas (y una de cada 16), para no llenar la memoria del celular. */
+const NE = 64, ec = $('#escalera'), ex = ec.getContext('2d'); let esc = null, paso = 0, vistoE = '', claroE = -1;
+const ahorro = !!(navigator.connection && navigator.connection.saveData);
+function peldanos(tipo) {
+  const o = { tipo, datos: new Array(NE).fill(null), fotos: new Array(NE).fill(null), abriendo: new Set() };
+  const cola = [...Array(NE).keys()].filter(i => quieto ? i === 12 || i === NE - 1 : !ahorro || i % 4 === 0 || i === NE - 1);
+  const nivel = i => i === 0 || i === NE - 1 ? 0 : i % 8 === 0 ? 1 : i % 4 === 0 ? 2 : i % 2 === 0 ? 3 : 4; cola.sort((a, b) => nivel(a) - nivel(b) || a - b);
+  const otra = new Set(), url = i => `img/escalera/${tipo}_${String(i).padStart(2, '0')}.webp`;
+  const uno = async i => { try { const r = await fetch(url(i)); if (!r.ok) throw 0; o.datos[i] = await r.blob(); } catch { o.datos[i] = await cargar(url(i)); }
+    if (!o.datos[i] && !otra.has(i)) { otra.add(i); await espera(1500); cola.push(i); } };
+  const fila = async () => { while (cola.length && esc === o) await uno(cola.shift()); };
+  o.bajar = () => Promise.all([fila(), fila(), fila(), fila()]);
+  return o;
+}
+const fija = i => i % 16 === 0 || i === NE - 1 || quieto;
+function abrirCerca(o, c) {
+  for (const i of [...Array(NE).keys()].sort((a, b) => Math.abs(a - c) - Math.abs(b - c))) { const cerca = Math.abs(i - c) <= 6;
+    if (o.fotos[i] && !fija(i) && Math.abs(i - c) > 8) { o.fotos[i].close && o.fotos[i].close(); o.fotos[i] = null; }
+    if (!o.fotos[i] && o.datos[i] && (cerca || fija(i)) && !o.abriendo.has(i) && o.abriendo.size < 4) {
+      o.abriendo.add(i); (window.createImageBitmap ? createImageBitmap(o.datos[i]) : Promise.reject()).catch(() => { const d = o.datos[i]; if (!(d instanceof Blob)) return d; const u = URL.createObjectURL(d); return cargar(u).finally(() => URL.revokeObjectURL(u)); })
+        .then(b => { o.abriendo.delete(i); if (o !== esc) { b && b.close && b.close(); return; } if (!b) { o.datos[i] = null; return; } o.fotos[i] = b; vistoE = ''; }); } }
+}
+const cercaE = i => { for (let d = 0; d < NE; d++) { if (esc.fotos[i - d]) return esc.fotos[i - d]; if (esc.fotos[i + d]) return esc.fotos[i + d]; } return null; };
+function bajarEscalera(y, k) {
+  const t2 = topes[1].y, p = avance('carta', y), q = avance('corazon', y);
+  const a = lim((y - (t2 - VH * .5)) / (VH * .25)) * (1 - lim((q - .3) / .08));
+  if (a !== claroE) { claroE = a; ec.style.opacity = a.toFixed(3); ec.style.visibility = a ? 'visible' : 'hidden'; }
+  const meta = quieto ? (p > .78 ? NE - 1 : 12) : Math.round(lim(p / .94) * (NE - 1));
+  paso = quieto || Math.abs(meta - paso) < .04 ? meta : mez(paso, meta, k);
+  if (y < t2 - VH * 1.6 || q > .5) { esc.fotos.forEach((f, j) => { if (f) { f.close && f.close(); esc.fotos[j] = null; } }); return; }
+  abrirCerca(esc, Math.round(paso)); if (!a) return;
+  // una sola imagen a la vez: mezclar dos dejaba los faroles dobles
+  const i = Math.round(paso); if (vistoE === i) return; const im = cercaE(i); if (!im) return; vistoE = i;
+  const w = ec.width, h = ec.height, z = Math.max(w / im.width, h / im.height); ex.drawImage(im, (w - im.width * z) / 2, (h - im.height * z) / 2, im.width * z, im.height * z);
+  if (quieto && ec.animate) ec.animate([{ opacity: .2 }, { opacity: a }], 300);
+}
+
 /* ---------- Pétalos sueltos: 2 pétalos × 12 giros, y una copia desenfocada para los cercanos ---------- */
 const petalos = {};
 cargar('img/petalos.webp').then(im => { petalos.nitido = im; }); cargar('img/petalos_cerca.webp').then(im => { petalos.cerca = im; });
@@ -71,6 +110,8 @@ function medir() {
   const cw = Math.round(W * q), ch = Math.round(H * q);
   if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
   cx.setTransform(q, 0, 0, q, 0, 0);
+  const qe = Math.min(q, 1.7), ew = Math.round(W * qe), eh = Math.round(H * qe); if (ec.width !== ew || ec.height !== eh) { ec.width = ew; ec.height = eh; vistoE = ''; }
+  const tipo = fase === 'puerta' && esc ? esc.tipo : W / H > .85 ? 'h' : 'v'; if (!esc || esc.tipo !== tipo) { const v = esc; esc = peldanos(tipo); vistoE = ''; if (v) { v.fotos.forEach(f => f && f.close && f.close()); esc.bajar(); } }
   topes = secs.map(s => ({ s, id: s.id, y: s.offsetTop, h: s.offsetHeight })); alto = document.documentElement.scrollHeight - innerHeight;
   if (fase === 'puerta') { // espacio libre entre el nombre y el formulario
     const a = $('.p-arriba').getBoundingClientRect(), b = $('.p-abajo').getBoundingClientRect(), lado = b.left > a.right;
@@ -88,12 +129,14 @@ function escena(y) {
   const p1 = lim(avance('portada', y)), p2 = lim(avance('carta', y)), p3 = avance('corazon', y), t2 = topes[1].y, t3 = topes[2].y;
   const fin = lim((y - (alto - VH * 1.1)) / VH);
   if (fin > 0) return { x: .5, y: mez(1.2, ancho ? .37 : .4, suave(fin)), R: M * (ancho ? .33 : .46), a: 1, ap: fin };
-  if (y < t2) { const k = suave(lim((y - (t2 - VH)) / VH)); return { x: ancho ? .82 : .5, y: ancho ? .52 : mez(.76, 1.08, k), R: M * mez(.52, .5, k) * (1 + p1 * .1), a: 1, ap: 1 }; }
-  if (y < t3) { const k = suave(lim((y - (t3 - VH)) / VH)); return { x: ancho ? mez(.82, .5, k) : .5, y: ancho ? .5 : mez(1.08 - p2 * .06, .5, k), R: M * .5, a: 1, ap: 1 }; }
+  if (y < t2) { const k = suave(lim((y - (t2 - VH)) / VH)); return { x: ancho ? .82 : .5, y: ancho ? .52 : mez(.76, 1.5, k), R: M * mez(.52, .5, k) * (1 + p1 * .1), a: 1 - k, ap: 1 }; }
+  // al pie de la escalera la rosa nace dentro del arco y se abre
+  if (y < t3) { const k = suave(lim((y - (t3 - VH)) / VH)), n = lim((p2 - .84) / .16); return { x: .5, y: mez(ARCO, .5, k), R: M * mez(mez(.1, ancho ? .2 : .3, suave(n)), .5, k), a: lim(n * 5), ap: n }; }
   if (p3 > .52) return { x: .5, y: 1.2, R: M * .46, a: 0, ap: 0 };
   const z = quieto ? 0 : lim(p3 / .5), R = M * .5 * Math.pow(Math.hypot(W, H) * 2.4 / M, z * z);
   return { x: .5, y: .5, R, a: 1 - lim((p3 - .4) / .1), ap: 1 };
 }
+const ARCO = .46;   // altura del centro del arco en la última imagen
 let total = -1; const fondos = $$('.fondo'), hilo = $('#tallo i'), capullo = $('#tallo b');
 const M2 = () => Math.hypot(W, H) * 1.8;
 function desatar(y, k) {
@@ -113,18 +156,20 @@ function cuadro(ahora) {
       const p = o.id === 'portada' || o.id === 'carta' || o.id === 'corazon' ? (y - o.y) / (o.h - VH) : (y - o.y + VH * .5) / (o.h - VH * .5);
       o.s.style.setProperty('--p', lim(p).toFixed(4));
     }
-    $('#palabras').classList.toggle('ya', avance('carta', y) > -1.6);
-    document.body.classList.toggle('noche', avance('corazon', y) > .37);
+    $('.leyenda').classList.toggle('ya', avance('carta', y) > .17);
+    document.body.classList.toggle('noche', y > topes[1].y - VH * .4);
     marcar(y); rotular(y);
     const t = lim(y / alto); if (t !== total) { total = t; fondos.forEach(f => { f.style.transform = `translate3d(0,${Math.round(-t * VH * .05)}px,0)`; });
       hilo.style.transform = `scaleY(${t.toFixed(4)})`; capullo.style.transform = `translateY(${(t * VH * .56).toFixed(1)}px) rotate(45deg)`; }
   }
   const m = escena(y); if (!est) est = { ...m };
+  if (fase === 'dentro' && !m.a) Object.assign(m, { x: est.x, y: est.y, R: est.R, ap: est.a < .02 ? m.ap : flor });   // se va sin cruzar la pantalla
   if (est.a < .02 || (est.R > M2() && m.a === 0)) { est = { ...m, a: Math.min(est.a, m.a) }; flor = m.ap; }
   const k = quieto ? 1 : 1 - Math.pow(.86, dt);
   for (const q of ['x', 'y', 'a']) est[q] = mez(est[q], m[q], k);
   est.R = Math.exp(mez(Math.log(est.R), Math.log(m.R), k));
   flor = mez(flor, m.ap, quieto ? 1 : 1 - Math.pow(.94, dt));
+  if (fase === 'dentro') bajarEscalera(y, 1 - Math.pow(.82, dt));
   if (fase === 'dentro' && !quieto) desatar(y, 1 - Math.pow(.8, dt));
   cx.clearRect(0, 0, W, H);
   const giro = quieto ? 0 : Math.sin(ahora * .00035) * .035 + Math.min(y, 6000) * .00005;
@@ -135,7 +180,7 @@ function cuadro(ahora) {
     if (h.y > 1.12) { h.y = -.12; h.x = Math.random(); } if (h.y < -.13) h.y = 1.11;
     const im = h.z === 2 ? petalos.cerca : petalos.nitido; if (!im) continue;
     // sobre la franja del texto se desvanecen, para que se lea limpio
-    const borde = conTexto ? mez(.13, 1, suave(lim((Math.abs(h.x - .5) - .3) / .14))) : 1, L = im.height / 2;
+    const borde = conTexto ? mez(0, 1, suave(lim((Math.abs(h.x - .5) - .3) / .14))) : 1, L = im.height / 2;
     cx.save(); cx.translate(h.x * W, h.y * H); cx.rotate(h.g + ahora * .0001 * h.v); cx.globalAlpha = (h.z === 2 ? .55 : .9) * borde;
     cx.drawImage(im, Math.floor(h.f) * L, h.p * L, L, L, -h.s / 2, -h.s / 2, h.s, h.s); cx.restore(); }
   requestAnimationFrame(cuadro);
@@ -164,13 +209,13 @@ const PASOS = [['portada', 0], ['carta', .5], ['corazon', .95], ['honor', 0], ['
 const sigue = $('#sigue'); let rotulo = '';
 const proximo = y => PASOS.find(([id, p]) => punto(id, p) > y + VH * .1);
 sigue.addEventListener('click', e => { if (e.detail > 1) return; const n = proximo(destino ?? scrollY); if (!n) return;
-  viajar(punto(...n), n[0] === 'honor' && n[1] ? 3000 : n[0] === 'corazon' ? 1700 : 1000).then(ok => { if (!ok) return;
-    if (n[0] === 'respuesta') enfocar(n[0]); else $('#voz').textContent = $('#' + n[0]).querySelector('h1, .dentro h2, h2, .para').textContent; }); });
+  viajar(punto(...n), n[0] === 'honor' && n[1] ? 3000 : n[0] === 'carta' ? 3000 : n[0] === 'corazon' ? 4600 : 1000).then(ok => { if (!ok) return;
+    if (n[0] === 'respuesta') enfocar(n[0]); else { const s = $('#' + n[0]); $('#voz').textContent = n[0] === 'carta' ? s.querySelector('.para').textContent + '. ' + D.carta : s.querySelector('h1, .dentro h2, h2, .para').textContent; } }); });
 function rotular(y) { const n = proximo(y), r = !n ? '' : n[0] === 'honor' && n[1] ? 'Soltar el lazo' : 'Siguiente'; if (r === rotulo) return; rotulo = r;
   sigue.classList.toggle('fin', !r); if (r) sigue.firstElementChild.textContent = r; }
 let parte = '';
 function marcar(y) {
-  const o = topes.filter(t => y >= t.y - VH * .5).pop(), id = o ? o.id : ''; if (id === parte) return; parte = id;
+  const o = topes.filter(t => y >= t.y - VH * .5).pop(), id = !o ? '' : o.id === 'carta' || o.id === 'corazon' ? 'portada' : o.id; if (id === parte) return; parte = id;
   irA.forEach(b => b.dataset.ir === id ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
 }
 
